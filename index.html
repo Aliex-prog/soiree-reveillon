@@ -109,7 +109,7 @@ body.phone #app{position:relative;min-height:100%;padding:5vw;gap:4vw;font-size:
 <canvas id="fx"></canvas>
 <input type="file" id="pick" webkitdirectory multiple hidden>
 <script src="playlist.js"></script>
-<script src="lib/peerjs.min.js"></script>
+<script src="lib/mqtt.min.js"></script>
 <script src="lib/qrcode.js"></script>
 <div id="ytbox"><div id="yt"></div></div>
 <main id="app"><h1>Soirée du réveillon</h1><p class="lead">Chargement…</p></main>
@@ -241,33 +241,36 @@ async function pickTrack(){const th=curTheme();S.rev=false;S.cur=null;loadedKey=
  const tr=Object.assign({},free[Math.floor(Math.random()*free.length)]);used.push(key(tr));S.played[th.n]=used;S.cur=tr}
 
 /* ---------- buzzers sur téléphone ---------- */
-const PEER_PREFIX='soiree-reveillon-';
-function peerOpts(){const h=QS.get('ph');if(!h)return{debug:0};const[host,port]=h.split(':');return{host,port:+port||443,path:'/',secure:!!(port==='443'||!port),debug:0}}
-let BP=null,BCONN=[],bzOn=false,bzErr='',bzWin=-1,bzOut=[];
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const TOPIC='soiree-reveillon-31/';
+const brokerUrl=i=>QS.get('mq')||BROKERS[(i||0)%BROKERS.length];
+let MQ=null,bzOn=false,bzErr='',bzWin=-1,bzOut=[],PH={},bzLast='',bzSig='';
 function bzCode(){if(!S.bzc){S.bzc=Math.random().toString(36).slice(2,8).replace(/[^a-z0-9]/g,'x');save()}return S.bzc}
-function bzUrl(){return location.origin+location.pathname+'?buzz='+bzCode()+(QS.get('ph')?'&ph='+QS.get('ph'):'')}
-function bzStart(){if(BP||typeof Peer==='undefined'||!/^https?:$/.test(location.protocol))return;bzErr='';
- try{BP=new Peer(PEER_PREFIX+bzCode(),peerOpts())}catch(e){bzErr='Buzzers indisponibles ici.';return}
- BP.on('open',()=>{bzOn=true;bzErr='';render()});
- BP.on('connection',c=>{c.team=-1;BCONN.push(c);c.on('open',()=>{bzSend(c);render()});c.on('data',d=>bzData(c,d));
-  c.on('close',()=>{BCONN=BCONN.filter(x=>x!==c);render()});c.on('error',()=>{})});
- BP.on('disconnected',()=>{bzOn=false;setTimeout(()=>{try{BP&&!BP.destroyed&&BP.reconnect()}catch(e){}},2000);render()});
- BP.on('error',e=>{const t=e&&e.type;if(t==='peer-unavailable')return;
-  bzErr=t==='unavailable-id'?'Reconnexion des buzzers…':'Serveur des buzzers injoignable, nouvel essai…';
-  if(t==='unavailable-id'||t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed'){try{BP.destroy()}catch(x){}BP=null;bzOn=false;setTimeout(bzStart,4000)}render()});
+function bzUrl(){return location.origin+location.pathname+'?buzz='+bzCode()+'&b='+(S.bzb||0)+(QS.get('mq')?'&mq='+encodeURIComponent(QS.get('mq')):'')}
+function bzStart(){if(MQ||typeof mqtt==='undefined'||!/^https?:$/.test(location.protocol))return;const T=TOPIC+bzCode();let ok=false;
+ try{MQ=mqtt.connect(brokerUrl(S.bzb),{clientId:'h'+bzCode()+Math.random().toString(36).slice(2,6),reconnectPeriod:3000,connectTimeout:8000,clean:true})}catch(e){bzErr='Buzzers indisponibles ici.';return}
+ const tm=setTimeout(()=>{if(ok||QS.get('mq'))return;try{MQ.end(true)}catch(e){}MQ=null;S.bzb=((S.bzb||0)+1)%BROKERS.length;save();bzErr='Serveur injoignable, essai d\u2019un autre…';render();bzStart()},10000);
+ MQ.on('connect',()=>{ok=true;clearTimeout(tm);bzOn=true;bzErr='';bzLast='';MQ.subscribe(T+'/up');bzAll();render()});
+ MQ.on('offline',()=>{bzOn=false;render()});
+ MQ.on('message',(t,m)=>{let d;try{d=JSON.parse(m.toString())}catch(e){return}bzData(d)});
 }
 const bzOpenNow=()=>S.scr==='pl'&&!S.rev&&bzWin<0&&tState==='run';
 function bzState(i){if(bzWin>=0)return bzWin===i?'win':'lost';if(bzOut.includes(i))return'out';return bzOpenNow()?'open':'wait'}
-function bzSend(c){if(!c.open)return;const T=teams();if(c.team>=S.nt)c.team=-1;
- try{c.send({k:'st',teams:T.map(t=>({n:t.n,c:t.c})),team:c.team,st:c.team>=0?bzState(c.team):'wait',who:bzWin>=0?T[bzWin].n:''})}catch(e){}}
-function bzAll(){BCONN.forEach(bzSend)}
-function bzData(c,d){if(!d)return;if(d.k==='team'){const t=+d.team;c.team=t>=0&&t<S.nt?t:-1;bzSend(c);if(S.scr==='bz'||S.scr==='pl')render();return}
- if(d.k==='buzz'&&c.team>=0)buzz(c.team)}
+function bzAll(){if(!MQ||!bzOn)return;const T=teams();
+ const msg=JSON.stringify({teams:T.map(t=>({n:t.n,c:t.c})),st:T.map((t,i)=>bzState(i)),who:bzWin>=0?T[bzWin].n:''});
+ if(msg===bzLast)return;bzLast=msg;try{MQ.publish(TOPIC+bzCode()+'/down',msg,{retain:true})}catch(e){}}
+function bzData(d){if(!d||!d.id)return;const p=PH[d.id]||(PH[d.id]={team:-1});p.t=Date.now();
+ const t=+d.team;if(d.k==='team'||d.k==='hello')p.team=t>=0&&t<S.nt?t:-1;
+ if(d.k==='hello'||d.k==='team'){bzLast='';bzAll()}
+ if(d.k==='buzz'&&t>=0&&t<S.nt){p.team=t;buzz(t)}
+ bzRefresh()}
+function bzRefresh(){const sg=teams().map((t,i)=>bzCount(i)).join();if(sg!==bzSig){bzSig=sg;if(S.scr==='bz'||S.scr==='pl')render()}}
 function buzz(i){if(!bzOpenNow()||bzOut.includes(i)||i>=S.nt)return;bzWin=i;tLeft=Math.max(0,tEnd-Date.now());tState='stop';pauseAll();sfx.ding();render();
  const e=document.getElementById('bzw');if(e){const r=e.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,COLORS[i],70)}}
 function bzReset(){bzWin=-1;bzOut=[];bzAll()}
-const bzCount=i=>BCONN.filter(c=>c.team===i).length;
-function bzBar(){if(!BCONN.length)return'';return`<div class="bzbar">Buzzers connectés :${teams().map((t,i)=>`<span class="${bzCount(i)?'':'off'}" style="--c:${t.c}"><i></i> ${esc(t.n)}${bzCount(i)>1?' ×'+bzCount(i):''}</span>`).join('')}</div>`}
+const bzCount=i=>Object.values(PH).filter(p=>p.team===i&&Date.now()-p.t<20000).length;
+const bzAny=()=>teams().some((t,i)=>bzCount(i));
+function bzBar(){if(!bzAny())return'';return`<div class="bzbar">Buzzers connectés :${teams().map((t,i)=>`<span class="${bzCount(i)?'':'off'}" style="--c:${t.c}"><i></i> ${esc(t.n)}${bzCount(i)>1?' ×'+bzCount(i):''}</span>`).join('')}</div>`}
 function qrSvg(u){try{const q=qrcode(0,'M');q.addData(u);q.make();return q.createSvgTag({cellSize:6,margin:0,scalable:true})}catch(e){return''}}
 
 /* ---------- karaoké ---------- */
@@ -440,6 +443,7 @@ setInterval(()=>{
  if(S.scr==='pl'&&ytMeta(S.cur)&&S.rev)render();
  if((S.scr==='ka'||S.scr==='sing')&&kSong()&&ytMeta(kSong(),true))render();
  if(S.scr==='sing')paintLyrics();
+ if(MQ&&n%2000<200)bzRefresh();
  if(!calm&&!document.hidden){const every=S.scr==='cd'?(pa?260:2600):S.scr==='home'?2200:S.scr==='rk'?900:0;
   if(every&&n-lastB>every){lastB=n;rnd()}}
 },200);
@@ -530,36 +534,31 @@ addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement&&document.
 
 /* ---------- page buzzer du téléphone ---------- */
 function phoneStart(){document.body.classList.add('phone');const yb=document.getElementById('ytbox');yb&&yb.remove();
- let peer=null,conn=null,busy=false,status='Connexion à l\u2019écran de la soirée…';
+ const id=Math.random().toString(36).slice(2,10),T=TOPIC+BZ;let mq=null,got=false,status='Connexion…';
  const P={teams:[],team:-1,st:'wait',who:''};try{P.team=+(localStorage.getItem('bzTeam_'+BZ)??-1)}catch(e){}
  const MSG={open:'Buzzez dès que vous reconnaissez le morceau !',wait:'Attendez le lancement de l\u2019extrait…',win:'Vous avez buzzé en premier ! À vous de répondre !',lost:'',out:'Mauvaise réponse : plus de buzz pour ce morceau.'};
+ const send=k=>{if(mq&&mq.connected)mq.publish(T+'/up',JSON.stringify({id,k,team:P.team}))};
  function draw(){const t=P.teams[P.team];let h='<h2 style="color:var(--gold)">Buzzer du réveillon</h2>';
-  if(status||!conn||!conn.open)h+=`<p class="ph-msg">${esc(status||'Connexion…')}</p>`;
+  if(!got)h+=`<p class="ph-msg">${esc(status)}</p>`;
   else if(!t)h+='<p class="ph-msg">Choisis ton équipe :</p><div class="ph-teams">'+P.teams.map((x,i)=>`<button data-t="${i}" style="--c:${x.c}">${esc(x.n)}</button>`).join('')+'</div>';
   else h+=`<p style="text-align:center">Équipe <b style="color:${t.c}">${esc(t.n)}</b></p>
 <button class="bigbz" id="bzb" style="--c:${t.c}"${P.st==='open'?'':' disabled'}>BUZZ</button>
 <p class="ph-msg" style="color:${P.st==='win'?t.c:'var(--ink)'}">${esc(P.st==='lost'?P.who+' a buzzé en premier.':MSG[P.st]||'')}</p>
+${status?`<p class="hint">${esc(status)}</p>`:''}
 <div class="row" style="justify-content:center"><button data-t="-1">Changer d\u2019équipe</button></div>`;
   app.innerHTML=h;
-  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{P.team=+b.dataset.t;try{localStorage.setItem('bzTeam_'+BZ,P.team)}catch(e){}conn&&conn.open&&conn.send({k:'team',team:P.team});draw()});
-  const bb=document.getElementById('bzb');if(bb)bb.addEventListener('pointerdown',e=>{e.preventDefault();if(P.st!=='open'||!conn||!conn.open)return;conn.send({k:'buzz'});navigator.vibrate&&navigator.vibrate(40);bb.disabled=true})}
- function retry(ms){if(busy)return;busy=true;setTimeout(()=>{busy=false;link()},ms)}
- function link(){if(typeof Peer==='undefined'){status='Impossible de charger le buzzer.';return draw()}
-  if(!peer||peer.destroyed){peer=new Peer(peerOpts());
-   peer.on('open',()=>link());
-   peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
-   peer.on('error',e=>{if(e&&e.type==='peer-unavailable'){status='Écran de la soirée introuvable : ouvrez la page « Buzzers » sur l\u2019ordinateur. Nouvel essai…';draw();retry(3000)}
-    else{status='Connexion perdue, nouvel essai…';draw();try{peer.destroy()}catch(x){}peer=null;retry(3000)}});return}
-  if(!peer.open)return;
-  if(conn){try{conn.close()}catch(e){}}
-  const c=conn=peer.connect(PEER_PREFIX+BZ,{reliable:true});
-  c.on('open',()=>{status='';if(P.team>=0)c.send({k:'team',team:P.team});draw()});
-  c.on('data',d=>{if(!d||d.k!=='st')return;const prev=P.st;P.teams=d.teams||[];P.st=d.st;P.who=d.who||'';
-   if(P.team>=P.teams.length)P.team=-1;if(P.team>=0&&d.team!==P.team)c.send({k:'team',team:P.team});
-   if(P.st==='win'&&prev!=='win'&&navigator.vibrate)navigator.vibrate([80,60,250]);draw()});
-  c.on('close',()=>{if(c!==conn)return;status='Connexion perdue, nouvel essai…';draw();retry(2000)})}
- draw();link();
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!conn||!conn.open))link()});
+  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{P.team=+b.dataset.t;try{localStorage.setItem('bzTeam_'+BZ,P.team)}catch(e){}send('team');draw()});
+  const bb=document.getElementById('bzb');if(bb)bb.addEventListener('pointerdown',e=>{e.preventDefault();if(P.st!=='open')return;send('buzz');navigator.vibrate&&navigator.vibrate(40);bb.disabled=true})}
+ if(typeof mqtt==='undefined'){status='Impossible de charger le buzzer.';return draw()}
+ mq=mqtt.connect(brokerUrl(+QS.get('b')||0),{clientId:'p'+id,reconnectPeriod:2000,connectTimeout:8000,clean:true});
+ mq.on('connect',()=>{status=got?'':'Connecté. En attente de l\u2019écran de la soirée (ouvrez la page « Buzzers » sur l\u2019ordinateur)…';mq.subscribe(T+'/down');send('hello');draw()});
+ mq.on('offline',()=>{status='Connexion perdue, nouvel essai…';draw()});
+ mq.on('error',()=>{status='Connexion impossible, nouvel essai…';draw()});
+ mq.on('message',(t,m)=>{let d;try{d=JSON.parse(m.toString())}catch(e){return}const prev=P.st;got=true;status='';
+  P.teams=d.teams||[];if(P.team>=P.teams.length)P.team=-1;P.st=(d.st||[])[P.team]||'wait';P.who=d.who||'';
+  if(P.st==='win'&&prev!=='win'&&navigator.vibrate)navigator.vibrate([80,60,250]);draw()});
+ setInterval(()=>send('hello'),6000);
+ draw();
 }
 
 /* ---------- démarrage ---------- */
