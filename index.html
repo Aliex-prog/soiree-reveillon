@@ -289,7 +289,8 @@ const bzOpenNow=()=>S.scr==='pl'&&!S.rev&&bzWin<0&&tState==='run';
 function bzState(i){if(bzWin>=0)return bzWin===i?'win':'lost';if(bzOut.includes(i))return'out';return bzOpenNow()?'open':'wait'}
 function bzAll(){if(!MQ||!bzOn)return;const T=teams();
  const msg=JSON.stringify({teams:T.map(t=>({n:t.n,c:t.c})),st:T.map((t,i)=>bzState(i)),who:bzWin>=0?T[bzWin].n:''});
- if(msg===bzLast)return;bzLast=msg;try{MQ.publish(TOPIC+bzCode()+'/down',msg,{retain:true})}catch(e){}}
+ if(msg===bzLast&&Date.now()-bzPub<1500)return;bzLast=msg;bzPub=Date.now();try{MQ.publish(TOPIC+bzCode()+'/down',msg,{retain:true,qos:1})}catch(e){}}
+let bzPub=0;setInterval(()=>{if(!PUB&&!BZ)bzAll()},1500);
 function bzData(d){if(!d||!d.id)return;const p=PH[d.id]||(PH[d.id]={team:-1});p.t=Date.now();
  const t=+d.team;if(d.k==='team'||d.k==='hello')p.team=t>=0&&t<S.nt?t:-1;
  if(d.k==='hello'||d.k==='team'){bzLast='';bzAll()}
@@ -599,8 +600,9 @@ function phoneStart(){document.body.classList.add('phone');const yb=document.get
  const id=Math.random().toString(36).slice(2,10),T=TOPIC+BZ;let mq=null,got=false,status='Connexion…';
  const P={teams:[],team:-1,st:'wait',who:''};try{P.team=+(localStorage.getItem('bzTeam_'+BZ)??-1)}catch(e){}
  const MSG={open:'Buzzez dès que vous reconnaissez le morceau !',wait:'Attendez le lancement de l\u2019extrait…',win:'Vous avez buzzé en premier ! À vous de répondre !',lost:'',out:'Mauvaise réponse : plus de buzz pour ce morceau.'};
- const send=k=>{if(mq&&mq.connected)mq.publish(T+'/up',JSON.stringify({id,k,team:P.team}))};
- function draw(){const t=P.teams[P.team];let h='<h2 style="color:var(--gold)">Buzzer du réveillon</h2>';
+ let lastMsg=0,drawn='';
+ const send=k=>{if(mq&&mq.connected)mq.publish(T+'/up',JSON.stringify({id,k,team:P.team}),{qos:1})};
+ function draw(){const t=P.teams[P.team];const sig=JSON.stringify([got,status,P]);if(sig===drawn)return;drawn=sig;let h='<h2 style="color:var(--gold)">Buzzer du réveillon</h2>';
   if(!got)h+=`<p class="ph-msg">${esc(status)}</p>`;
   else if(!t)h+='<p class="ph-msg">Choisis ton équipe :</p><div class="ph-teams">'+P.teams.map((x,i)=>`<button data-t="${i}" style="--c:${x.c}">${esc(x.n)}</button>`).join('')+'</div>';
   else h+=`<p style="text-align:center">Équipe <b style="color:${t.c}">${esc(t.n)}</b></p>
@@ -613,13 +615,20 @@ ${status?`<p class="hint">${esc(status)}</p>`:''}
   const bb=document.getElementById('bzb');if(bb)bb.addEventListener('pointerdown',e=>{e.preventDefault();if(P.st!=='open')return;send('buzz');navigator.vibrate&&navigator.vibrate(40);bb.disabled=true})}
  if(typeof mqtt==='undefined'){status='Impossible de charger le buzzer.';return draw()}
  mq=mqtt.connect(brokerUrl(+QS.get('b')||0),{clientId:'p'+id,reconnectPeriod:2000,connectTimeout:8000,clean:true});
- mq.on('connect',()=>{status=got?'':'Connecté. En attente de l\u2019écran de la soirée (ouvrez la page « Buzzers » sur l\u2019ordinateur)…';mq.subscribe(T+'/down');send('hello');draw()});
+ mq.on('connect',()=>{lastMsg=Date.now();status=got?'':'Connecté. En attente de l\u2019écran de la soirée (ouvrez la page « Buzzers » sur l\u2019ordinateur)…';mq.subscribe(T+'/down');send('hello');draw()});
  mq.on('offline',()=>{status='Connexion perdue, nouvel essai…';draw()});
  mq.on('error',()=>{status='Connexion impossible, nouvel essai…';draw()});
- mq.on('message',(t,m)=>{let d;try{d=JSON.parse(m.toString())}catch(e){return}const prev=P.st;got=true;status='';
+ mq.on('message',(t,m)=>{let d;try{d=JSON.parse(m.toString())}catch(e){return}const prev=P.st;got=true;status='';lastMsg=Date.now();
   P.teams=d.teams||[];if(P.team>=P.teams.length)P.team=-1;P.st=(d.st||[])[P.team]||'wait';P.who=d.who||'';
   if(P.st==='win'&&prev!=='win'&&navigator.vibrate)navigator.vibrate([80,60,250]);draw()});
- setInterval(()=>send('hello'),6000);
+ setInterval(()=>send('hello'),3000);
+ /* surveillance : si plus rien n'arrive, on se reconnecte tout seul */
+ setInterval(()=>{const q=Date.now()-lastMsg;
+  if(q>5000&&got&&!status){status='Reconnexion…';draw()}
+  if(q>5000&&mq.connected){mq.subscribe(T+'/down');send('hello')}
+  if(q>12000){lastMsg=Date.now();try{mq.reconnect()}catch(e){}}},1000);
+ const wake=()=>{if(document.hidden)return;if(!mq.connected){try{mq.reconnect()}catch(e){}}else{mq.subscribe(T+'/down');send('hello')}};
+ document.addEventListener('visibilitychange',wake);addEventListener('focus',wake);addEventListener('online',wake);
  draw();
 }
 
