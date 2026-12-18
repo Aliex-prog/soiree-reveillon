@@ -199,6 +199,8 @@ let BANS=[];try{BANS=JSON.parse(localStorage.getItem('soireeBans')||'[]')}catch(
 
 /* ---------- vos fichiers (playlist.js ou dossier choisi) ---------- */
 let PL={bt:{},ka:[]},pickMsg='';
+/* programme .exe : serveur local (buzzers par le wifi, dossier lu automatiquement) */
+let LOCAL=null,LOCALMEDIA=false;
 function parseName(f){const b=f.replace(/\.[^.]+$/,'').replace(/^\d+[\s._-]+/,''),m=b.split(' - ');return m.length>1?{a:m[0].trim(),t:m.slice(1).join(' - ').trim()}:{a:'',t:b.trim()}}
 function loadPL(p){PL={bt:{},ka:[]};if(!p)return;const b=p.blindtest||{};for(const k of Object.keys(b))if(b[k]&&b[k].length)PL.bt[k]=b[k];PL.ka=(p.karaoke||[]).filter(x=>x&&x.src)}
 loadPL(window.PLAYLIST);
@@ -244,7 +246,7 @@ function mResume(){if(disp())return chSend({k:'m',op:'resume'});pResume()}
 function mPause(){PRE='';if(disp())chSend({k:'m',op:'pause'});try{YTP&&YTP.pauseVideo()}catch(e){}}
 /* extraits découpés (dossier « Blind test soirée ») : audio de la question + clip de la réponse */
 const FILES={},URLS={};const qa=new Audio();qa.preload='auto';const rv=document.getElementById('rv');let lCur='';
-const furl=p=>URLS[p]||(FILES[p]?(URLS[p]=URL.createObjectURL(FILES[p])):'');
+const furl=p=>URLS[p]||(FILES[p]?(URLS[p]=URL.createObjectURL(FILES[p])):LOCALMEDIA&&p?(URLS[p]='/media/'+p.split('/').map(encodeURIComponent).join('/')):'');
 function lPre(q,r){lCur=q;const a=furl(q),b=furl(r);if(a&&qa.dataset.p!==q){qa.dataset.p=q;qa.src=a;qa.load()}if(b&&rv.dataset.p!==r){rv.dataset.p=r;rv.src=b;rv.load()}}
 function lOp(op,q,r){if(op==='pre')return lPre(q,r);if(op==='play'){lPre(q,r);rv.pause();try{qa.currentTime=0}catch(e){}qa.play().catch(()=>{});return}
  if(op==='resume'){rv.pause();qa.play().catch(()=>{});return}if(op==='pause'){qa.pause();rv.pause();return}
@@ -324,7 +326,17 @@ const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mq
 const TOPIC='soiree-reveillon-31/';
 const rid=()=>Math.random().toString(36).slice(2,10);
 /* relais : connexion simultanée à tous les serveurs ; chaque message porte un identifiant, les doublons sont ignorés */
-function relay(sub,onMsg,onState){const cs=[],seen=new Set(),order=[];const urls=QS.get('mq')?[QS.get('mq')]:BROKERS;
+function wsRelay(role,code,onMsg,onState){let ws=null,ok=false,tm=0,last=0;
+ const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?role='+role+'&code='+encodeURIComponent(code);
+ function open(){clearTimeout(tm);if(ws&&ws.readyState<2)return;try{ws=new WebSocket(url)}catch(e){return later()}const me=ws;
+  ws.onopen=()=>{if(ws!==me)return;ok=true;last=Date.now();onState()};
+  ws.onmessage=e=>{last=Date.now();if(e.data==='pong')return;let d;try{d=JSON.parse(e.data)}catch(x){return}onMsg(d)};
+  ws.onclose=()=>{if(ws!==me)return;ok=false;onState();later()};ws.onerror=()=>{try{me.close()}catch(x){}}}
+ const later=()=>{clearTimeout(tm);tm=setTimeout(open,700)};
+ setInterval(()=>{if(ok){try{ws.send('ping')}catch(e){}if(Date.now()-last>7000){ok=false;try{ws.close()}catch(e){}ws=null;onState();open()}}},2000);
+ open();
+ return{pub(t,o){if(!ok)return 0;try{ws.send(JSON.stringify(o));return 1}catch(e){return 0}},n:()=>ok?1:0,total:1,poke(){if(!ok)open()}}}
+function relay(sub,onMsg,onState){if(LOCAL){const a=sub.split('/');return wsRelay(a[2]==='up'?'host':'phone',a[1],onMsg,onState)}const cs=[],seen=new Set(),order=[];const urls=QS.get('mq')?[QS.get('mq')]:BROKERS;
  urls.forEach(u=>{let c;try{c=mqtt.connect(u,{clientId:'r'+rid(),reconnectPeriod:2000,connectTimeout:8000,clean:true,keepalive:15,resubscribe:true})}catch(e){return}
   c.on('connect',()=>{c.subscribe(sub);onState()});c.on('close',onState);c.on('offline',onState);c.on('error',()=>{});
   c.on('message',(t,m)=>{let d;try{d=JSON.parse(m.toString())}catch(e){return}if(d&&d._m){if(seen.has(d._m))return;seen.add(d._m);order.push(d._m);if(order.length>400)seen.delete(order.shift())}onMsg(d)});cs.push(c)});
@@ -333,8 +345,8 @@ function relay(sub,onMsg,onState){const cs=[],seen=new Set(),order=[];const urls
   poke(){for(const c of cs){if(c.connected)c.subscribe(sub);else if(!c.reconnecting){try{c.reconnect()}catch(e){}}}}}}
 let MQ=null,bzOn=false,bzErr='',bzWin=-1,bzOut=[],PH={},bzLast='',bzSig='',bzN=0;
 function bzCode(){if(!S.bzc){S.bzc=Math.random().toString(36).slice(2,8).replace(/[^a-z0-9]/g,'x');save()}return S.bzc}
-function bzUrl(){return location.origin+location.pathname+'?buzz='+bzCode()+(QS.get('mq')?'&mq='+encodeURIComponent(QS.get('mq')):'')}
-function bzStart(){if(PUB||MQ||typeof mqtt==='undefined'||!/^https?:$/.test(location.protocol))return;const T=TOPIC+bzCode();
+function bzUrl(){if(LOCAL)return'http://'+((LOCAL.ips||[])[0]||location.hostname)+':'+LOCAL.port+'/?buzz='+bzCode();return location.origin+location.pathname+'?buzz='+bzCode()+(QS.get('mq')?'&mq='+encodeURIComponent(QS.get('mq')):'')}
+function bzStart(){if(PUB||MQ||(!LOCAL&&typeof mqtt==='undefined')||!/^https?:$/.test(location.protocol))return;const T=TOPIC+bzCode();
  MQ=relay(T+'/up',bzData,()=>{const n=MQ?MQ.n():0;const was=bzOn;bzOn=n>0;if(n!==bzN||was!==bzOn){bzN=n;bzErr=bzOn?'':'Connexion aux serveurs…';bzLast='';bzAll();if(S.scr==='bz')render()}});
  setTimeout(()=>{if(!bzOn){bzErr='Aucun serveur joignable : vérifie la connexion internet de l\u2019ordinateur.';if(S.scr==='bz')render()}},12000);
  setInterval(()=>MQ.poke(),10000)}
@@ -431,8 +443,8 @@ ${bzBar()}
 scr.bz=()=>{const u=bzUrl(),T=teams();return`${top('<b>Buzzers sur téléphone</b>')}
 <div class="grow"><div class="qrwrap"><div class="qr">${qrSvg(u)}</div>
 <div style="flex:1"><h2>Scannez avec le téléphone</h2><p class="lead">Chaque téléphone choisit son équipe, puis appuie sur le gros bouton dès qu'il reconnaît le morceau. Le premier qui buzze arrête la musique.</p>
-<p class="url" style="margin-top:2vh">${esc(u)}</p>
-<p class="state" style="margin-top:2vh">${bzOn?'✅ Prêt à recevoir les buzzers ('+bzN+' serveur'+(bzN>1?'s':'')+' sur '+BROKERS.length+').':esc(bzErr||'Connexion aux serveurs des buzzers…')}</p>
+<p class="url" style="margin-top:2vh">${esc(u)}</p>${LOCAL&&(LOCAL.ips||[]).length>1?`<p class="hint" style="text-align:left">Si le QR code ne s'ouvre pas : téléphone sur le même wifi que l'ordinateur, ou essaie ${LOCAL.ips.slice(1).map(i=>esc('http://'+i+':'+LOCAL.port+'/?buzz='+bzCode())).join(' ou ')}</p>`:''}
+<p class="state" style="margin-top:2vh">${bzOn?(LOCAL?'✅ Prêt : les téléphones se connectent par le wifi de la maison.':'✅ Prêt à recevoir les buzzers ('+bzN+' serveur'+(bzN>1?'s':'')+' sur '+BROKERS.length+').'):esc(bzErr||'Connexion aux serveurs des buzzers…')}</p>
 <div class="bzbar" style="margin-top:1.5vh;font-size:1em">${T.map((t,i)=>`<span class="${bzCount(i)?'':'off'}" style="--c:${t.c}"><i></i> ${esc(t.n)} : ${bzCount(i)} téléphone${bzCount(i)>1?'s':''}</span>`).join('')}</div>
 <p class="hint" style="text-align:left;margin-top:1.5vh">Astuce : sur le téléphone, menu ⋮ puis « Ajouter à l'écran d'accueil » pour l'avoir en appli plein écran. Sur l'ordinateur, les touches 1 à ${S.nt} servent aussi de buzzers.</p></div></div></div>
 <div class="row"><button class="cta" id="bz-back">C'est bon, on joue !</button><button id="go-home">Accueil</button></div>`};
@@ -667,7 +679,8 @@ function phoneStart(){document.body.classList.add('phone');['ytbox','rvbox','fx'
  const MSG={open:'Buzzez dès que vous reconnaissez le morceau',wait:'Attendez le lancement de l\u2019extrait',win:'Vous avez la main\u00a0: répondez\u00a0!',lost:'',out:'Mauvaise réponse : plus de buzz sur ce morceau'};
  const send=(k,x)=>mq&&mq.pub(T+'/up',Object.assign({id,k,team:P.team},x||{}),{qos:0});
  const live=()=>got&&Date.now()-lastMsg<6000;
- let wl=null;const keepAwake=async()=>{try{if('wakeLock' in navigator&&!wl&&!document.hidden){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}};
+ let wl=null,ns=null;const keepAwake=async()=>{try{if('wakeLock' in navigator&&window.isSecureContext){if(!wl&&!document.hidden){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}return}}catch(e){}
+  try{if(!ns){ns=document.createElement('video');ns.src='nosleep.mp4';ns.muted=true;ns.loop=true;ns.playsInline=true;ns.setAttribute('playsinline','');ns.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';document.body.appendChild(ns)}if(ns.paused)ns.play().catch(()=>{})}catch(e){}};
  const fs=()=>{try{if(!document.fullscreenElement&&!matchMedia('(display-mode: standalone)').matches&&!matchMedia('(display-mode: fullscreen)').matches)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})}catch(e){}};
  addEventListener('pointerdown',()=>{keepAwake();fs()},{passive:true});
  function draw(){const t=P.teams[P.team],n=mq?mq.n():0,ok=live();
@@ -686,7 +699,7 @@ function phoneStart(){document.body.classList.add('phone');['ytbox','rvbox','fx'
    pend=Date.now();const bid=rid();navigator.vibrate&&navigator.vibrate(40);send('buzz',{b:bid});
    /* renvoi du buzz tant que l'ordinateur n'a pas répondu (au plus 4 s) */
    const iv=setInterval(()=>{if(!pend||P.st!=='open'||Date.now()-pend>4000){clearInterval(iv);pend=0;drawn='';draw();return}send('buzz',{b:bid})},350);draw()})}
- if(typeof mqtt==='undefined'){app.innerHTML='<div class="ph"><p class="ph-msg">Impossible de charger le buzzer. Vérifie internet puis recharge.</p></div>';return}
+ if(!LOCAL&&typeof mqtt==='undefined'){app.innerHTML='<div class="ph"><p class="ph-msg">Impossible de charger le buzzer. Vérifie internet puis recharge.</p></div>';return}
  mq=relay(T+'/down',d=>{if(d.q&&d.q<lastQ)return;if(d.q)lastQ=d.q;const prev=P.st;got=true;lastMsg=Date.now();
   P.teams=d.teams||[];if(P.team>=P.teams.length)P.team=-1;P.st=(d.st||[])[P.team]||'wait';P.who=d.who||'';if(P.st!=='open')pend=0;
   if(P.st==='win'&&prev!=='win'&&navigator.vibrate)navigator.vibrate([80,60,250]);draw()},()=>{if(mq&&mq.n())send('hello');draw()});
@@ -715,7 +728,11 @@ function start(d){
  setInterval(()=>{if(DISP&&!disp()){DISP=0;render()}},1000);
 }
 window.claude&&window.claude.hot&&window.claude.hot.snapshot&&window.claude.hot.snapshot(()=>Object.assign({},S,{cur:null}));
-window.claude&&window.claude.hot&&window.claude.hot.ready?window.claude.hot.ready(start):start(window.claude&&window.claude.hot&&window.claude.hot.data||{});
+async function initLocal(){if(location.protocol!=='http:')return;
+ try{const c=new AbortController();setTimeout(()=>c.abort(),1500);const r=await fetch('/api/info',{signal:c.signal,cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!j||!j.local)return;LOCAL=j}catch(e){return}
+ if(LOCAL.media&&!BZ){try{const p=await (await fetch('/media/playlist.json',{cache:'no-store'})).json();if(p&&p.blindtest){LOCALMEDIA=true;if(!PUB){loadPL({blindtest:p.blindtest});pickMsg=Object.values(PL.bt).reduce((n,l)=>n+l.length,0)+' extraits chargés automatiquement ✅'}}}catch(e){}}}
+const boot=d=>initLocal().then(()=>start(d));
+window.claude&&window.claude.hot&&window.claude.hot.ready?window.claude.hot.ready(boot):boot(window.claude&&window.claude.hot&&window.claude.hot.data||{});
 }
 </script>
 </body>
