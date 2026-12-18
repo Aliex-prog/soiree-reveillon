@@ -391,11 +391,12 @@ function bzStart(){if(PUB||MQ||(!LOCAL&&typeof mqtt==='undefined')||!/^https?:$/
 const bzOpenNow=()=>S.scr==='pl'&&!S.rev&&bzWin<0&&tState==='run';
 function bzState(i){if(bzWin>=0)return bzWin===i?'win':'lost';if(bzOut.includes(i))return'out';return bzOpenNow()?'open':'wait'}
 function bzAll(){if(!MQ||!bzOn)return;const T=teams();
- const msg=JSON.stringify({teams:T.map(t=>({n:t.n,c:t.c})),st:T.map((t,i)=>bzState(i)),who:bzWin>=0?T[bzWin].n:''});
+ const msg=JSON.stringify({teams:T.map(t=>({n:t.n,c:t.c})),st:T.map((t,i)=>bzState(i)),who:bzWin>=0?T[bzWin].n:'',lock:!!S.lock});
  if(msg===bzLast&&Date.now()-bzPub<1500)return;bzLast=msg;bzPub=Date.now();MQ.pub(TOPIC+bzCode()+'/down',Object.assign(JSON.parse(msg),{q:Date.now()}),{retain:true,qos:0})}
 let bzPub=0;setInterval(()=>{if(!PUB&&!BZ)bzAll()},1500);
 function bzData(d){if(!d||!d.id)return;const p=PH[d.id]||(PH[d.id]={team:-1});p.t=Date.now();
- const t=+d.team;if(d.k==='team'||d.k==='hello')p.team=t>=0&&t<S.nt?t:-1;
+ let t=+d.team;if(S.lock&&p.team>=0)t=p.team;/* équipes verrouillées : un téléphone garde son équipe */
+ if(d.k==='team'||d.k==='hello')p.team=t>=0&&t<S.nt?t:-1;
  if(d.k==='hello'||d.k==='team'){bzLast='';bzAll()}
  if(d.k==='buzz'&&t>=0&&t<S.nt&&d.b!==p.b){p.b=d.b;p.team=t;buzz(t)}else if(d.k==='buzz'){bzLast='';bzAll()}
  bzRefresh()}
@@ -486,7 +487,7 @@ scr.bz=()=>{const u=bzUrl(),T=teams();return`${top('<b>Buzzers sur téléphone</
 <p class="state" style="margin-top:2vh">${bzOn?(LOCAL?'✅ Prêt : les téléphones se connectent par le wifi de la maison.':'✅ Prêt à recevoir les buzzers ('+bzN+' serveur'+(bzN>1?'s':'')+' sur '+BROKERS.length+').'):esc(bzErr||'Connexion aux serveurs des buzzers…')}</p>
 <div class="bzbar" style="margin-top:1.5vh;font-size:1em">${T.map((t,i)=>`<span class="${bzCount(i)?'':'off'}" style="--c:${t.c}"><i></i> ${esc(t.n)} : ${bzCount(i)} téléphone${bzCount(i)>1?'s':''}</span>`).join('')}</div>
 <p class="hint" style="text-align:left;margin-top:1.5vh">Astuce : sur le téléphone, menu ⋮ puis « Ajouter à l'écran d'accueil » pour l'avoir en appli plein écran. Sur l'ordinateur, les touches 1 à ${S.nt} servent aussi de buzzers.</p></div></div></div>
-<div class="row"><button class="cta" id="bz-back">C'est bon, on joue !</button><button id="go-home">Accueil</button></div>`};
+<div class="row"><button class="cta" id="bz-back">C'est bon, on joue !</button><button id="bz-lock">${S.lock?'🔓 Déverrouiller les équipes':'🔒 Verrouiller les équipes'}</button><button id="go-home">Accueil</button></div>`};
 
 scr.rk=()=>{const t=teams(),mx=Math.max(1,...t.map(x=>x.s)),hi=Math.max(...t.map(x=>x.s)),w=t.filter(x=>x.s===hi);
  const title=hi===0?'Pas encore de points':w.length>1?'Égalité : '+w.map(x=>x.n).join(' et '):'L\u2019équipe '+w[0].n+' mène la danse !';
@@ -599,6 +600,7 @@ function act(id,btn){
  if(id.startsWith('th-')){const th=thList()[+id.slice(3)];if(!th)return;bzReset();S.thn=th.n;if(!S.done.includes(th.n))S.done.push(th.n);S.track=1;stopTimer();S.cur=null;S.rev=false;go('pl');pickTrack().then(render);return}
  if(id.startsWith('pt-')){const i=+id.slice(3),v=S.cur&&S.cur.x2?2:1;award(i,v);S.hist.push([i,v]);sfx.pt();render();fxAt('tb-'+i,COLORS[i],40);return}
  switch(id){
+  case 'bz-lock':S.lock=!S.lock;bzLast='';render();bzAll();return;
   case 'bz-back':{const b=S.bzBack||'bt';if(b==='pl'&&curTheme()){S.scr='pl';render()}else go('bt');return}
   case 'bz-ok':{const i=bzWin;if(i<0)return;const v=S.cur&&S.cur.x2?2:1;award(i,v);S.hist.push([i,v]);sfx.pt();return act('rev')}
   case 'bz-no':{if(bzWin<0)return;bzOut.push(bzWin);bzWin=-1;sfx.buzz();
@@ -731,16 +733,16 @@ function phoneStart(){document.body.classList.add('phone');['ytbox','rvbox','fx'
   else h+=`<p class="ph-team" style="--c:${t.c}"><i></i>${esc(t.n)}</p>
 <button class="bigbz ${P.st}" id="bzb" style="--c:${t.c}"${P.st==='open'&&!pend?'':' disabled'}>BUZZ</button>
 <p class="ph-msg">${esc(P.st==='lost'?P.who+' a buzzé en premier':pend?'Buzz envoyé…':MSG[P.st]||'')}</p>
-<button class="ph-link" data-t="-1">Changer d\u2019équipe</button>`;
+${P.lock?'<p class="ph-net">🔒 Équipes verrouillées</p>':'<button class="ph-link" data-t="-1">Changer d\u2019équipe</button>'}`;
   app.innerHTML=h+dot+'</div>';
-  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{P.team=+b.dataset.t;try{localStorage.setItem('bzTeam_'+code,P.team)}catch(e){}send('team');drawn='';draw()});
+  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{if(P.lock&&P.team>=0)return;P.team=+b.dataset.t;try{localStorage.setItem('bzTeam_'+code,P.team)}catch(e){}send('team');drawn='';draw()});
   const bb=document.getElementById('bzb');if(bb)bb.addEventListener('pointerdown',e=>{e.preventDefault();if(P.st!=='open'||pend)return;
    pend=Date.now();const bid=rid();navigator.vibrate&&navigator.vibrate(40);send('buzz',{b:bid});
    /* renvoi du buzz tant que l'ordinateur n'a pas répondu (au plus 4 s) */
    const iv=setInterval(()=>{if(!pend||P.st!=='open'||Date.now()-pend>4000){clearInterval(iv);pend=0;drawn='';draw();return}send('buzz',{b:bid})},350);draw()})}
  if(!LOCAL&&typeof mqtt==='undefined'){app.innerHTML='<div class="ph"><p class="ph-msg">Impossible de charger le buzzer. Vérifie internet puis recharge.</p></div>';return}
  mq=relay(T+'/down',d=>{if(d.q&&d.q<lastQ)return;if(d.q)lastQ=d.q;const prev=P.st;got=true;lastMsg=Date.now();
-  P.teams=d.teams||[];if(P.team>=P.teams.length)P.team=-1;P.st=(d.st||[])[P.team]||'wait';P.who=d.who||'';if(P.st!=='open')pend=0;
+  P.teams=d.teams||[];if(P.team>=P.teams.length)P.team=-1;P.st=(d.st||[])[P.team]||'wait';P.who=d.who||'';P.lock=!!d.lock;if(P.st!=='open')pend=0;
   if(P.st==='win'&&prev!=='win'&&navigator.vibrate)navigator.vibrate([80,60,250]);draw()},()=>{if(mq&&mq.n())send('hello');draw()});
  setInterval(()=>{send('hello');draw()},2500);
  setInterval(()=>{if(Date.now()-lastMsg>7000)mq.poke()},3000);
