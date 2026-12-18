@@ -2,12 +2,17 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Soirée du réveillon</title>
 <meta name="claude:search" content="Un écran de soirée pour le Nouvel An, en plein écran, pensé pour un vidéoprojecteur ou une télé et piloté avec les flèches et OK d'une télécommande. Il réunit un compte à rebours géant jusqu'à minuit avec feux d'artifice, un tableau de scores de blind test par thèmes (années 80, Disney, films) pour deux à quatre équipes, et une roulette qui tire au sort qui chante au karaoké. Fond bleu nuit, lettrage doré.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&family=Montserrat:wght@500;600;700&family=Playfair+Display:ital,wght@1,600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0e1640;--bg2:#1b2770;--bg3:#24338a;--gold:#f7c948;--pink:#ff5d8f;--ink:#fff8e7;--dim:#b4bce6;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -99,13 +104,34 @@ body[data-yt=sing] #ytbox{left:4.5vw;right:4.5vw;top:10vh;bottom:16vh;width:auto
 /* régie / écran projecteur */
 .regie{background:#0a3d2e;border:.12em dashed #3ddc97;border-radius:.6em;padding:.5em 1em;color:#c9ffe6}
 .regie b{color:#fff}
+.x2{margin:.3em 0 0;display:inline-block;padding:.15em .7em;border-radius:2em;background:var(--gold);color:#0e1640;font-weight:800}
 body.pub .row,body.pub .pts,body.pub .hint,body.pub .regie,body.pub #fs{display:none!important}
 body.pub button{pointer-events:none}body.pub button:focus{transform:none;box-shadow:none;border-color:transparent}
 #pubgo{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;background:rgba(8,12,40,.94);cursor:pointer;text-align:center;padding:5vw}
-/* téléphone buzzer */
+/* téléphone buzzer : noir et or */
+body.phone{--pg:#0b0b0d;--pgold:#d6b25e;--pink2:#f4efe6;background:radial-gradient(120% 70% at 50% 0%,#1d1a14 0%,#0b0b0d 62%);color:#f4efe6;font-family:Montserrat,system-ui,sans-serif;font-weight:500}
+body.phone #fx{display:none}
+.ph{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5vh;text-align:center;padding:6vh 7vw calc(4vh + env(safe-area-inset-bottom))}
+.ph-k{margin:0;text-transform:uppercase;letter-spacing:.42em;font-size:.72em;color:var(--pgold)}
+.ph-t{margin:-4vh 0 0;font:italic 600 2.6em/1 "Playfair Display",Georgia,serif;color:#f4efe6}
+.ph-t::after{content:"";display:block;width:2.2em;height:1px;background:var(--pgold);margin:.5em auto 0}
+.ph-msg{margin:0;min-height:2.6em;font-size:1.05em;color:#cfc8b8;letter-spacing:.02em}
+.ph-teams{display:grid;gap:1.1em;width:100%;max-width:26em}
+.ph-teams button{display:flex;align-items:center;gap:.8em;padding:1em 1.2em;background:transparent;color:#f4efe6;border:1px solid rgba(214,178,94,.55);border-radius:.4em;font:600 1.1em Montserrat,sans-serif;letter-spacing:.04em;box-shadow:none;text-align:left}
+.ph-teams button:active{background:rgba(214,178,94,.12)}
+.ph-teams i,.ph-team i,.ph-net i{width:.62em;height:.62em;border-radius:50%;background:var(--c);display:inline-block;flex:none}
+.ph-team{margin:0;display:flex;align-items:center;gap:.6em;font:600 1.15em Montserrat,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+body.phone .bigbz{width:min(74vw,48vh);aspect-ratio:1;border-radius:50%;display:block;margin:0;background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--c) 70%,#fff) 0%,var(--c) 45%,color-mix(in srgb,var(--c) 55%,#000) 100%);color:#0b0b0d;font:700 11vw Montserrat,sans-serif;letter-spacing:.18em;text-indent:.18em;border:2px solid var(--pgold);box-shadow:0 0 0 .6em rgba(214,178,94,.12),0 1.5em 3em rgba(0,0,0,.6);touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .08s,filter .2s,opacity .2s}
+body.phone .bigbz:active{transform:scale(.96)}
+body.phone .bigbz[disabled]{filter:grayscale(.85) brightness(.45);opacity:1}
+body.phone .bigbz.win{filter:none;animation:bzglow 1s ease-in-out infinite alternate}
+@keyframes bzglow{to{box-shadow:0 0 0 1em rgba(214,178,94,.38),0 1.5em 3em rgba(0,0,0,.6)}}
+.ph-link{background:none;border:0;box-shadow:none;color:#a39b89;font:500 .9em Montserrat,sans-serif;text-decoration:underline;text-underline-offset:.3em;padding:.4em}
+.ph-net{margin:0;display:flex;align-items:center;gap:.5em;font-size:.78em;color:#8d8676;letter-spacing:.05em}
+.ph-net.ok i{--c:#5fd39a}.ph-net.mid i{--c:#e8b04a}.ph-net.ko i{--c:#e0605a}
 body.phone{overflow:auto}
-body.phone #app{position:relative;min-height:100%;padding:5vw;gap:4vw;font-size:18px}
-.ph-teams{display:grid;gap:3vw}.ph-teams button{padding:1em;font-size:1.3em;font-weight:800;border-left:.5em solid var(--c)}
+body.phone #app{position:relative;min-height:100%;padding:0;gap:0;font-size:17px}
+
 .bigbz{width:min(78vw,62vh);aspect-ratio:1;border-radius:50%;margin:0 auto;display:block;background:var(--c);color:#0e1640;font-family:"Lilita One",sans-serif;font-size:13vw;border:.12em solid #fff8e7;box-shadow:0 1.2vh 0 rgba(0,0,0,.35);touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .bigbz:active{transform:translateY(.8vh) scale(.98);box-shadow:0 .4vh 0 rgba(0,0,0,.35)}
 .bigbz[disabled]{opacity:.35}
@@ -285,32 +311,43 @@ async function pickTrack(){const th=curTheme();S.rev=false;S.cur=null;loadedKey=
  let L;if(th.kind==='f')L=PL.bt[th.n];else{S.loading=true;if(S.scr==='pl')render();L=(await ytIds(th.list)).map(id=>({yt:id}));S.loading=false}
  L=(L||[]).filter(x=>!BAD.has(key(x)));if(!L.length)return;
  let used=S.played[th.n]||[],free=L.filter(x=>!used.includes(key(x)));if(!free.length){used=[];free=L}
- const tr=Object.assign({},free[Math.floor(Math.random()*free.length)]);used.push(key(tr));S.played[th.n]=used;S.cur=tr;if(tr.yt)mPre(tr.yt,startOf());else if(tr.q)lSend('pre',tr)}
+ const pick=a=>a[Math.floor(Math.random()*a.length)];let src,x2=false;
+ if(free.some(x=>x.n)){/* niveaux : 1 très connu → 3 difficile ; tous les 4 morceaux, un difficile à 2 points */
+  const hard=free.filter(x=>x.n===3),easy=free.filter(x=>x.n!==3);
+  if(hard.length&&((used.length+1)%4===0||!easy.length)){src=pick(hard);x2=true}
+  else{const m=Math.min(...easy.map(x=>x.n||2));src=pick(easy.filter(x=>(x.n||2)===m))}}
+ else src=pick(free);
+ const tr=Object.assign({},src,{x2});used.push(key(tr));S.played[th.n]=used;S.cur=tr;if(tr.yt)mPre(tr.yt,startOf());else if(tr.q)lSend('pre',tr)}
 
 /* ---------- buzzers sur téléphone ---------- */
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 const TOPIC='soiree-reveillon-31/';
-const brokerUrl=i=>QS.get('mq')||BROKERS[(i||0)%BROKERS.length];
-let MQ=null,bzOn=false,bzErr='',bzWin=-1,bzOut=[],PH={},bzLast='',bzSig='';
+const rid=()=>Math.random().toString(36).slice(2,10);
+/* relais : connexion simultanée à tous les serveurs ; chaque message porte un identifiant, les doublons sont ignorés */
+function relay(sub,onMsg,onState){const cs=[],seen=new Set(),order=[];const urls=QS.get('mq')?[QS.get('mq')]:BROKERS;
+ urls.forEach(u=>{let c;try{c=mqtt.connect(u,{clientId:'r'+rid(),reconnectPeriod:2000,connectTimeout:8000,clean:true,keepalive:15,resubscribe:true})}catch(e){return}
+  c.on('connect',()=>{c.subscribe(sub);onState()});c.on('close',onState);c.on('offline',onState);c.on('error',()=>{});
+  c.on('message',(t,m)=>{let d;try{d=JSON.parse(m.toString())}catch(e){return}if(d&&d._m){if(seen.has(d._m))return;seen.add(d._m);order.push(d._m);if(order.length>400)seen.delete(order.shift())}onMsg(d)});cs.push(c)});
+ return{pub(topic,o,opt){o._m=rid();const j=JSON.stringify(o);let n=0;for(const c of cs)if(c.connected){try{c.publish(topic,j,opt||{qos:0});n++}catch(e){}}return n},
+  n:()=>cs.filter(c=>c.connected).length,total:cs.length,
+  poke(){for(const c of cs){if(c.connected)c.subscribe(sub);else if(!c.reconnecting){try{c.reconnect()}catch(e){}}}}}}
+let MQ=null,bzOn=false,bzErr='',bzWin=-1,bzOut=[],PH={},bzLast='',bzSig='',bzN=0;
 function bzCode(){if(!S.bzc){S.bzc=Math.random().toString(36).slice(2,8).replace(/[^a-z0-9]/g,'x');save()}return S.bzc}
-function bzUrl(){return location.origin+location.pathname+'?buzz='+bzCode()+'&b='+(S.bzb||0)+(QS.get('mq')?'&mq='+encodeURIComponent(QS.get('mq')):'')}
-function bzStart(){if(PUB||MQ||typeof mqtt==='undefined'||!/^https?:$/.test(location.protocol))return;const T=TOPIC+bzCode();let ok=false;
- try{MQ=mqtt.connect(brokerUrl(S.bzb),{clientId:'h'+bzCode()+Math.random().toString(36).slice(2,6),reconnectPeriod:3000,connectTimeout:8000,clean:true})}catch(e){bzErr='Buzzers indisponibles ici.';return}
- const tm=setTimeout(()=>{if(ok||QS.get('mq'))return;try{MQ.end(true)}catch(e){}MQ=null;S.bzb=((S.bzb||0)+1)%BROKERS.length;save();bzErr='Serveur injoignable, essai d\u2019un autre…';render();bzStart()},10000);
- MQ.on('connect',()=>{ok=true;clearTimeout(tm);bzOn=true;bzErr='';bzLast='';MQ.subscribe(T+'/up');bzAll();render()});
- MQ.on('offline',()=>{bzOn=false;render()});
- MQ.on('message',(t,m)=>{let d;try{d=JSON.parse(m.toString())}catch(e){return}bzData(d)});
-}
+function bzUrl(){return location.origin+location.pathname+'?buzz='+bzCode()+(QS.get('mq')?'&mq='+encodeURIComponent(QS.get('mq')):'')}
+function bzStart(){if(PUB||MQ||typeof mqtt==='undefined'||!/^https?:$/.test(location.protocol))return;const T=TOPIC+bzCode();
+ MQ=relay(T+'/up',bzData,()=>{const n=MQ?MQ.n():0;const was=bzOn;bzOn=n>0;if(n!==bzN||was!==bzOn){bzN=n;bzErr=bzOn?'':'Connexion aux serveurs…';bzLast='';bzAll();if(S.scr==='bz')render()}});
+ setTimeout(()=>{if(!bzOn){bzErr='Aucun serveur joignable : vérifie la connexion internet de l\u2019ordinateur.';if(S.scr==='bz')render()}},12000);
+ setInterval(()=>MQ.poke(),10000)}
 const bzOpenNow=()=>S.scr==='pl'&&!S.rev&&bzWin<0&&tState==='run';
 function bzState(i){if(bzWin>=0)return bzWin===i?'win':'lost';if(bzOut.includes(i))return'out';return bzOpenNow()?'open':'wait'}
 function bzAll(){if(!MQ||!bzOn)return;const T=teams();
  const msg=JSON.stringify({teams:T.map(t=>({n:t.n,c:t.c})),st:T.map((t,i)=>bzState(i)),who:bzWin>=0?T[bzWin].n:''});
- if(msg===bzLast&&Date.now()-bzPub<1500)return;bzLast=msg;bzPub=Date.now();try{MQ.publish(TOPIC+bzCode()+'/down',msg,{retain:true,qos:1})}catch(e){}}
+ if(msg===bzLast&&Date.now()-bzPub<1500)return;bzLast=msg;bzPub=Date.now();MQ.pub(TOPIC+bzCode()+'/down',Object.assign(JSON.parse(msg),{q:Date.now()}),{retain:true,qos:0})}
 let bzPub=0;setInterval(()=>{if(!PUB&&!BZ)bzAll()},1500);
 function bzData(d){if(!d||!d.id)return;const p=PH[d.id]||(PH[d.id]={team:-1});p.t=Date.now();
  const t=+d.team;if(d.k==='team'||d.k==='hello')p.team=t>=0&&t<S.nt?t:-1;
  if(d.k==='hello'||d.k==='team'){bzLast='';bzAll()}
- if(d.k==='buzz'&&t>=0&&t<S.nt){p.team=t;buzz(t)}
+ if(d.k==='buzz'&&t>=0&&t<S.nt&&d.b!==p.b){p.b=d.b;p.team=t;buzz(t)}else if(d.k==='buzz'){bzLast='';bzAll()}
  bzRefresh()}
 function bzRefresh(){const sg=teams().map((t,i)=>bzCount(i)).join();if(sg!==bzSig){bzSig=sg;if(S.scr==='bz'||S.scr==='pl')render()}}
 function buzz(i){if(PUB||!bzOpenNow()||bzOut.includes(i)||i>=S.nt)return;bzWin=i;tLeft=Math.max(0,tEnd-Date.now());tState='stop';pauseAll();sfx.ding();render();fxAt('bzw',COLORS[i],70)}
@@ -379,14 +416,14 @@ scr.pl=()=>{const th=curTheme()||{n:S.thn,c:'#fff',kind:'m'},tr=S.cur,A=th.kind!
  let mid;
  if(S.loading)mid='<h2>Chargement des morceaux…</h2>';
  else if(A&&!tr)mid='<h2>Aucun morceau disponible pour ce thème.</h2><p class="state">Choisissez un autre thème.</p>';
- else if(tr&&S.rev)mid=`<div class="answer${Y?' half':''}"><p>Morceau ${S.track} : c'était…</p><div class="disp">${esc(tr.t||'…')}</div><p>${esc(tr.a)}</p></div>`;
- else mid=`<div class="clock"><div class="ring" id="ring" style="--p:100"><b id="sec">${tSec()}</b></div><div><h2>Morceau ${S.track}</h2><p class="state" id="st"></p></div></div>`;
+ else if(tr&&S.rev)mid=`<div class="answer${Y?' half':''}"><p>Morceau ${S.track}${tr.x2?' (difficile, 2 points)':''} : c'était…</p><div class="disp">${esc(tr.t||'…')}</div><p>${esc(tr.a)}</p></div>`;
+ else mid=`<div class="clock"><div class="ring" id="ring" style="--p:100"><b id="sec">${tSec()}</b></div><div><h2>Morceau ${S.track}</h2>${tr&&tr.x2?'<p class="x2">★ Morceau difficile : 2 points</p>':''}<p class="state" id="st"></p></div></div>`;
  if(bzWin>=0&&!S.rev&&!S.loading){const w=teams()[bzWin];mid+=`<div class="buzz" id="bzw" style="--c:${w.c}"><svg viewBox="0 0 48 48" width="70" height="70"><path d="M24 6c-8 0-13 6-13 14v9l-4 6h34l-4-6v-9c0-8-5-14-13-14z" fill="${w.c}"/><circle cx="24" cy="40" r="4" fill="${w.c}"/></svg><div><p>Premier à buzzer</p><div class="disp">${esc(w.n)}</div></div></div>`}
  if(disp()&&tr&&!S.rev)mid+=`<div class="regie">🎧 Réponse (visible seulement sur ton écran) : <b>${esc(tr.t||'chargement…')}</b>${tr.a?' · '+esc(tr.a):''}</div>`;
- const bzBtns=bzWin>=0&&!S.rev?'<button class="cta" id="bz-ok">Bonne réponse (+1)</button><button id="bz-no">Mauvaise réponse</button>':'';
+ const bzBtns=bzWin>=0&&!S.rev?'<button class="cta" id="bz-ok">Bonne réponse (+'+(tr&&tr.x2?2:1)+')</button><button id="bz-no">Mauvaise réponse</button>':'';
  return`${top(`<span>Blind test · <b style="color:${th.c}">${esc(th.n)}</b></span>`)}
 <div class="grow">${mid}</div>
-<div class="pts" style="--n:${S.nt}">${teams().map((t,i)=>`<button id="pt-${i}" style="--c:${t.c}">+1 ${esc(t.n)}</button>`).join('')}</div>
+<div class="pts" style="--n:${S.nt}">${teams().map((t,i)=>`<button id="pt-${i}" style="--c:${t.c}">+${tr&&tr.x2?2:1} ${esc(t.n)}</button>`).join('')}</div>
 ${board()}
 ${bzBar()}
 <div class="row">${bzBtns}${S.rev?'':`<button class="${bzBtns?'':'cta'}" id="run">Démarrer le chrono</button>`}${tr&&!S.rev?'<button id="rev">Révéler la réponse</button>':''}<button id="next"${S.rev?' class="cta"':''}>Morceau suivant</button><button id="undo"${S.hist.length?'':' disabled'}>Annuler le dernier point</button><button id="go-bt">Changer de thème</button><button id="go-rk">Classement</button><button id="go-bz">Buzzers 📱</button>${Y?'<button id="ban">Écarter ce morceau (mauvaise qualité)</button>':''}</div>`};
@@ -395,9 +432,9 @@ scr.bz=()=>{const u=bzUrl(),T=teams();return`${top('<b>Buzzers sur téléphone</
 <div class="grow"><div class="qrwrap"><div class="qr">${qrSvg(u)}</div>
 <div style="flex:1"><h2>Scannez avec le téléphone</h2><p class="lead">Chaque téléphone choisit son équipe, puis appuie sur le gros bouton dès qu'il reconnaît le morceau. Le premier qui buzze arrête la musique.</p>
 <p class="url" style="margin-top:2vh">${esc(u)}</p>
-<p class="state" style="margin-top:2vh">${bzOn?'✅ Prêt à recevoir les buzzers.':esc(bzErr||'Connexion au serveur des buzzers…')}</p>
+<p class="state" style="margin-top:2vh">${bzOn?'✅ Prêt à recevoir les buzzers ('+bzN+' serveur'+(bzN>1?'s':'')+' sur '+BROKERS.length+').':esc(bzErr||'Connexion aux serveurs des buzzers…')}</p>
 <div class="bzbar" style="margin-top:1.5vh;font-size:1em">${T.map((t,i)=>`<span class="${bzCount(i)?'':'off'}" style="--c:${t.c}"><i></i> ${esc(t.n)} : ${bzCount(i)} téléphone${bzCount(i)>1?'s':''}</span>`).join('')}</div>
-<p class="hint" style="text-align:left;margin-top:1.5vh">Sur l'ordinateur, les touches 1 à ${S.nt} servent aussi de buzzers.</p></div></div></div>
+<p class="hint" style="text-align:left;margin-top:1.5vh">Astuce : sur le téléphone, menu ⋮ puis « Ajouter à l'écran d'accueil » pour l'avoir en appli plein écran. Sur l'ordinateur, les touches 1 à ${S.nt} servent aussi de buzzers.</p></div></div></div>
 <div class="row"><button class="cta" id="bz-back">C'est bon, on joue !</button><button id="go-home">Accueil</button></div>`};
 
 scr.rk=()=>{const t=teams(),mx=Math.max(1,...t.map(x=>x.s)),hi=Math.max(...t.map(x=>x.s)),w=t.filter(x=>x.s===hi);
@@ -509,13 +546,13 @@ function act(id,btn){
  if(id.startsWith('go-'))return go(id.slice(3));
  if(id.startsWith('nt-')){S.nt=+id.slice(3);return render()}
  if(id.startsWith('th-')){const th=thList()[+id.slice(3)];if(!th)return;bzReset();S.thn=th.n;if(!S.done.includes(th.n))S.done.push(th.n);S.track=1;stopTimer();S.cur=null;S.rev=false;go('pl');pickTrack().then(render);return}
- if(id.startsWith('pt-')){const i=+id.slice(3);award(i,1);S.hist.push(i);sfx.pt();render();fxAt('tb-'+i,COLORS[i],40);return}
+ if(id.startsWith('pt-')){const i=+id.slice(3),v=S.cur&&S.cur.x2?2:1;award(i,v);S.hist.push([i,v]);sfx.pt();render();fxAt('tb-'+i,COLORS[i],40);return}
  switch(id){
   case 'bz-back':{const b=S.bzBack||'bt';if(b==='pl'&&curTheme()){S.scr='pl';render()}else go('bt');return}
-  case 'bz-ok':{const i=bzWin;if(i<0)return;award(i,1);S.hist.push(i);sfx.pt();return act('rev')}
+  case 'bz-ok':{const i=bzWin;if(i<0)return;const v=S.cur&&S.cur.x2?2:1;award(i,v);S.hist.push([i,v]);sfx.pt();return act('rev')}
   case 'bz-no':{if(bzWin<0)return;bzOut.push(bzWin);bzWin=-1;sfx.buzz();
    if(bzOut.length<S.nt){if(S.cur&&(S.cur.yt||S.cur.q)){tState='arm';tArm=Math.max(tLeft,3000);armAt=Date.now();resumeTrack(S.cur)}else{tState='run';tEnd=Date.now()+Math.max(tLeft,3000);lastS=-1;if(S.cur)resumeTrack(S.cur)}}render();return}
-  case 'undo':if(S.hist.length)award(S.hist.pop(),-1);return render();
+  case 'undo':if(S.hist.length){const h=S.hist.pop();Array.isArray(h)?award(h[0],-h[1]):award(h,-1)}return render();
   case 'run':{const tr=S.cur;
    if(tState==='run'){tLeft=Math.max(0,tEnd-Date.now());tState='stop';if(tr)pauseAll();paintTimer()}
    else if(tState==='arm'){tState='idle';if(tr)pauseAll();paintTimer()}
@@ -620,39 +657,43 @@ function pubStart(){document.body.classList.add('pub');document.title='Écran pr
 }
 
 /* ---------- page buzzer du téléphone ---------- */
-function phoneStart(){document.body.classList.add('phone');const yb=document.getElementById('ytbox');yb&&yb.remove();
- const id=Math.random().toString(36).slice(2,10),T=TOPIC+BZ;let mq=null,got=false,status='Connexion…';
- const P={teams:[],team:-1,st:'wait',who:''};try{P.team=+(localStorage.getItem('bzTeam_'+BZ)??-1)}catch(e){}
- const MSG={open:'Buzzez dès que vous reconnaissez le morceau !',wait:'Attendez le lancement de l\u2019extrait…',win:'Vous avez buzzé en premier ! À vous de répondre !',lost:'',out:'Mauvaise réponse : plus de buzz pour ce morceau.'};
- let lastMsg=0,drawn='';
- const send=k=>{if(mq&&mq.connected)mq.publish(T+'/up',JSON.stringify({id,k,team:P.team}),{qos:1})};
- function draw(){const t=P.teams[P.team];const sig=JSON.stringify([got,status,P]);if(sig===drawn)return;drawn=sig;let h='<h2 style="color:var(--gold)">Buzzer du réveillon</h2>';
-  if(!got)h+=`<p class="ph-msg">${esc(status)}</p>`;
-  else if(!t)h+='<p class="ph-msg">Choisis ton équipe :</p><div class="ph-teams">'+P.teams.map((x,i)=>`<button data-t="${i}" style="--c:${x.c}">${esc(x.n)}</button>`).join('')+'</div>';
-  else h+=`<p style="text-align:center">Équipe <b style="color:${t.c}">${esc(t.n)}</b></p>
-<button class="bigbz" id="bzb" style="--c:${t.c}"${P.st==='open'?'':' disabled'}>BUZZ</button>
-<p class="ph-msg" style="color:${P.st==='win'?t.c:'var(--ink)'}">${esc(P.st==='lost'?P.who+' a buzzé en premier.':MSG[P.st]||'')}</p>
-${status?`<p class="hint">${esc(status)}</p>`:''}
-<div class="row" style="justify-content:center"><button data-t="-1">Changer d\u2019équipe</button></div>`;
-  app.innerHTML=h;
-  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{P.team=+b.dataset.t;try{localStorage.setItem('bzTeam_'+BZ,P.team)}catch(e){}send('team');draw()});
-  const bb=document.getElementById('bzb');if(bb)bb.addEventListener('pointerdown',e=>{e.preventDefault();if(P.st!=='open')return;send('buzz');navigator.vibrate&&navigator.vibrate(40);bb.disabled=true})}
- if(typeof mqtt==='undefined'){status='Impossible de charger le buzzer.';return draw()}
- mq=mqtt.connect(brokerUrl(+QS.get('b')||0),{clientId:'p'+id,reconnectPeriod:2000,connectTimeout:8000,clean:true});
- mq.on('connect',()=>{lastMsg=Date.now();status=got?'':'Connecté. En attente de l\u2019écran de la soirée (ouvrez la page « Buzzers » sur l\u2019ordinateur)…';mq.subscribe(T+'/down');send('hello');draw()});
- mq.on('offline',()=>{status='Connexion perdue, nouvel essai…';draw()});
- mq.on('error',()=>{status='Connexion impossible, nouvel essai…';draw()});
- mq.on('message',(t,m)=>{let d;try{d=JSON.parse(m.toString())}catch(e){return}const prev=P.st;got=true;status='';lastMsg=Date.now();
-  P.teams=d.teams||[];if(P.team>=P.teams.length)P.team=-1;P.st=(d.st||[])[P.team]||'wait';P.who=d.who||'';
-  if(P.st==='win'&&prev!=='win'&&navigator.vibrate)navigator.vibrate([80,60,250]);draw()});
- setInterval(()=>send('hello'),3000);
- /* surveillance : si plus rien n'arrive, on se reconnecte tout seul */
- setInterval(()=>{const q=Date.now()-lastMsg;
-  if(q>5000&&got&&!status){status='Reconnexion…';draw()}
-  if(q>5000&&mq.connected){mq.subscribe(T+'/down');send('hello')}
-  if(q>12000){lastMsg=Date.now();try{mq.reconnect()}catch(e){}}},1000);
- const wake=()=>{if(document.hidden)return;if(!mq.connected){try{mq.reconnect()}catch(e){}}else{mq.subscribe(T+'/down');send('hello')}};
- document.addEventListener('visibilitychange',wake);addEventListener('focus',wake);addEventListener('online',wake);
+function phoneStart(){document.body.classList.add('phone');['ytbox','rvbox','fx'].forEach(i=>{const e=document.getElementById(i);e&&e.remove()});
+ let code=BZ;try{if(code==='app')code=localStorage.getItem('bzLast')||'';else if(code)localStorage.setItem('bzLast',code)}catch(e){}
+ document.title='Buzzer · Réveillon';{const l=document.createElement('link');l.rel='manifest';l.href='buzzer.webmanifest';document.head.appendChild(l)}
+ if(!code){app.innerHTML='<div class="ph"><p class="ph-k">Réveillon</p><h2 class="ph-t">Buzzer</h2><p class="ph-msg">Scanne le QR code affiché sur l\u2019écran « Buzzers » de la soirée.</p></div>';return}
+ const id=(()=>{try{let v=localStorage.getItem('bzId');if(!v){v=rid();localStorage.setItem('bzId',v)}return v}catch(e){return rid()}})(),T=TOPIC+code;
+ let mq=null,got=false,lastMsg=0,lastQ=0,pend=0,drawn='';
+ const P={teams:[],team:-1,st:'wait',who:''};try{P.team=+(localStorage.getItem('bzTeam_'+code)??-1)}catch(e){}
+ const MSG={open:'Buzzez dès que vous reconnaissez le morceau',wait:'Attendez le lancement de l\u2019extrait',win:'Vous avez la main\u00a0: répondez\u00a0!',lost:'',out:'Mauvaise réponse : plus de buzz sur ce morceau'};
+ const send=(k,x)=>mq&&mq.pub(T+'/up',Object.assign({id,k,team:P.team},x||{}),{qos:0});
+ const live=()=>got&&Date.now()-lastMsg<6000;
+ let wl=null;const keepAwake=async()=>{try{if('wakeLock' in navigator&&!wl&&!document.hidden){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}};
+ const fs=()=>{try{if(!document.fullscreenElement&&!matchMedia('(display-mode: standalone)').matches&&!matchMedia('(display-mode: fullscreen)').matches)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})}catch(e){}};
+ addEventListener('pointerdown',()=>{keepAwake();fs()},{passive:true});
+ function draw(){const t=P.teams[P.team],n=mq?mq.n():0,ok=live();
+  const sig=JSON.stringify([got,ok,n,P,!!pend]);if(sig===drawn)return;drawn=sig;
+  const dot=`<p class="ph-net ${ok?'ok':n?'mid':'ko'}"><i></i>${ok?'Connecté à la soirée':n?'En attente de l\u2019écran de la soirée…':'Connexion…'}</p>`;
+  let h='<div class="ph"><p class="ph-k">Réveillon</p><h2 class="ph-t">Buzzer</h2>';
+  if(!got)h+=`<p class="ph-msg">Ouvre la page « Buzzers » sur l\u2019ordinateur.</p>`;
+  else if(!t)h+='<p class="ph-msg">Choisis ton équipe</p><div class="ph-teams">'+P.teams.map((x,i)=>`<button data-t="${i}" style="--c:${x.c}"><i></i>${esc(x.n)}</button>`).join('')+'</div>';
+  else h+=`<p class="ph-team" style="--c:${t.c}"><i></i>${esc(t.n)}</p>
+<button class="bigbz ${P.st}" id="bzb" style="--c:${t.c}"${P.st==='open'&&!pend?'':' disabled'}>BUZZ</button>
+<p class="ph-msg">${esc(P.st==='lost'?P.who+' a buzzé en premier':pend?'Buzz envoyé…':MSG[P.st]||'')}</p>
+<button class="ph-link" data-t="-1">Changer d\u2019équipe</button>`;
+  app.innerHTML=h+dot+'</div>';
+  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{P.team=+b.dataset.t;try{localStorage.setItem('bzTeam_'+code,P.team)}catch(e){}send('team');drawn='';draw()});
+  const bb=document.getElementById('bzb');if(bb)bb.addEventListener('pointerdown',e=>{e.preventDefault();if(P.st!=='open'||pend)return;
+   pend=Date.now();const bid=rid();navigator.vibrate&&navigator.vibrate(40);send('buzz',{b:bid});
+   /* renvoi du buzz tant que l'ordinateur n'a pas répondu (au plus 4 s) */
+   const iv=setInterval(()=>{if(!pend||P.st!=='open'||Date.now()-pend>4000){clearInterval(iv);pend=0;drawn='';draw();return}send('buzz',{b:bid})},350);draw()})}
+ if(typeof mqtt==='undefined'){app.innerHTML='<div class="ph"><p class="ph-msg">Impossible de charger le buzzer. Vérifie internet puis recharge.</p></div>';return}
+ mq=relay(T+'/down',d=>{if(d.q&&d.q<lastQ)return;if(d.q)lastQ=d.q;const prev=P.st;got=true;lastMsg=Date.now();
+  P.teams=d.teams||[];if(P.team>=P.teams.length)P.team=-1;P.st=(d.st||[])[P.team]||'wait';P.who=d.who||'';if(P.st!=='open')pend=0;
+  if(P.st==='win'&&prev!=='win'&&navigator.vibrate)navigator.vibrate([80,60,250]);draw()},()=>{if(mq&&mq.n())send('hello');draw()});
+ setInterval(()=>{send('hello');draw()},2500);
+ setInterval(()=>{if(Date.now()-lastMsg>7000)mq.poke()},3000);
+ const wake=()=>{if(document.hidden)return;keepAwake();mq.poke();send('hello');draw()};
+ document.addEventListener('visibilitychange',wake);addEventListener('focus',wake);addEventListener('online',wake);addEventListener('pageshow',wake);
  draw();
 }
 
