@@ -82,6 +82,9 @@ button.cta{background:var(--pink);color:#fff;font-weight:800}
 .vid{flex:1;min-height:0;display:flex}.vid video{width:100%;height:100%;object-fit:contain;background:#000;border-radius:.5em}
 #ytbox{position:fixed;z-index:2;left:-10000px;top:0;width:640px;height:360px;pointer-events:none;border-radius:.6em;overflow:hidden;background:#000}
 #ytbox iframe{width:100%;height:100%;border:0}
+#rvbox{position:fixed;z-index:2;left:-10000px;top:0;width:640px;height:360px;pointer-events:none;border-radius:.6em;overflow:hidden;background:#000}
+#rvbox video{width:100%;height:100%;object-fit:contain}
+body[data-lv=reveal] #rvbox{left:auto;right:4.5vw;top:16vh;width:44vw;height:24.75vw}
 body[data-yt=reveal] #ytbox{left:auto;right:4.5vw;top:16vh;width:44vw;height:24.75vw}
 body[data-yt=sing] #ytbox{left:4.5vw;right:4.5vw;top:10vh;bottom:16vh;width:auto;height:auto}
 .answer.half{max-width:44vw}.vidspace{flex:1}
@@ -118,6 +121,7 @@ body.phone #app{position:relative;min-height:100%;padding:5vw;gap:4vw;font-size:
 <script src="lib/mqtt.min.js"></script>
 <script src="lib/qrcode.js"></script>
 <div id="ytbox"><div id="yt"></div></div>
+<div id="rvbox"><video id="rv" playsinline preload="auto"></video></div>
 <main id="app"><h1>Soirée du réveillon</h1><p class="lead">Chargement…</p></main>
 <script>
 {
@@ -163,11 +167,12 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const fresh=()=>({scr:'home',back:'home',nt:2,names:DEF_NAMES.slice(),sc:[0,0,0,0],hist:[],thn:'',track:1,done:[],kw:null,kt:null,played:{},cur:null,rev:false,sung:[]});
 let S=fresh();
 const save=()=>{if(PUB||BZ)return;try{const c=Object.assign({},S,{cur:null,kt:S.kt&&S.kt.src?null:S.kt});localStorage.setItem('soireeReveillon',JSON.stringify(c))}catch(e){}};
-const key=t=>t?(t.yt||t.src||''):'';
+const key=t=>t?(t.yt||t.q||t.src||''):'';
+const tSec=()=>S.cur&&S.cur.d?Math.ceil(S.cur.d):TRACK_SEC;
 let BANS=[];try{BANS=JSON.parse(localStorage.getItem('soireeBans')||'[]')}catch(e){}
 
 /* ---------- vos fichiers (playlist.js ou dossier choisi) ---------- */
-let PL={bt:{},ka:[]};
+let PL={bt:{},ka:[]},pickMsg='';
 function parseName(f){const b=f.replace(/\.[^.]+$/,'').replace(/^\d+[\s._-]+/,''),m=b.split(' - ');return m.length>1?{a:m[0].trim(),t:m.slice(1).join(' - ').trim()}:{a:'',t:b.trim()}}
 function loadPL(p){PL={bt:{},ka:[]};if(!p)return;const b=p.blindtest||{};for(const k of Object.keys(b))if(b[k]&&b[k].length)PL.bt[k]=b[k];PL.ka=(p.karaoke||[]).filter(x=>x&&x.src)}
 loadPL(window.PLAYLIST);
@@ -195,7 +200,7 @@ function ytMeta(tr,whole){if(!tr||!tr.yt||tr.t||!YTP)return false;let d=null;try
  if(!d||d.video_id!==tr.yt||!d.title)return false;const c=clean(d.title)||d.title,m=c.split(/\s[-–]\s/);
  if(!whole&&m.length>1){tr.a=m[0].trim();tr.t=m.slice(1).join(' - ').trim()}else{tr.t=c;tr.a=whole?'':String(d.author||'').replace(/\s*VEVO$/i,'').replace(/ - Topic$/,'')}return true}
 function ytErr(id){if(!id||BAD.has(id))return;BAD.add(id);
- if(S.scr==='pl'&&S.cur&&S.cur.yt===id){const run=tState==='run'||tState==='arm';pickTrack().then(()=>{if(run&&S.cur){tState='idle';act('run')}render()})}
+ if(S.scr==='pl'&&S.cur&&key(S.cur)===id){const run=tState==='run'||tState==='arm';pickTrack().then(()=>{if(run&&S.cur){tState='idle';act('run')}render()})}
  else if(S.scr==='sing'){const nx=nextKara();if(nx){S.kt=nx;ytMsg='Vidéo indisponible : on passe à une autre chanson.';render();playTrack(nx,false)}else{ytMsg='Cette vidéo ne peut pas être lue : retournez à la roulette.';render()}}
  else if(S.scr==='ka'&&S.kt&&S.kt.yt===id){S.kt=nextKara();if(S.kt&&S.kt.yt)mPre(S.kt.yt,0);render()}}
 
@@ -211,14 +216,25 @@ function mPre(id,st){pPreload(id,st);if(disp())chSend({k:'m',op:'pre',id,st})}
 function mPlay(id,st){if(disp())return chSend({k:'m',op:'play',id,st});pPlay(id,st)}
 function mResume(){if(disp())return chSend({k:'m',op:'resume'});pResume()}
 function mPause(){PRE='';if(disp())chSend({k:'m',op:'pause'});try{YTP&&YTP.pauseVideo()}catch(e){}}
+/* extraits découpés (dossier « Blind test soirée ») : audio de la question + clip de la réponse */
+const FILES={},URLS={};const qa=new Audio();qa.preload='auto';const rv=document.getElementById('rv');let lCur='';
+const furl=p=>URLS[p]||(FILES[p]?(URLS[p]=URL.createObjectURL(FILES[p])):'');
+function lPre(q,r){lCur=q;const a=furl(q),b=furl(r);if(a&&qa.dataset.p!==q){qa.dataset.p=q;qa.src=a;qa.load()}if(b&&rv.dataset.p!==r){rv.dataset.p=r;rv.src=b;rv.load()}}
+function lOp(op,q,r){if(op==='pre')return lPre(q,r);if(op==='play'){lPre(q,r);rv.pause();try{qa.currentTime=0}catch(e){}qa.play().catch(()=>{});return}
+ if(op==='resume'){rv.pause();qa.play().catch(()=>{});return}if(op==='pause'){qa.pause();rv.pause();return}
+ if(op==='rev'){lPre(q,r);qa.pause();try{rv.currentTime=0}catch(e){}rv.play().catch(()=>{})}}
+qa.addEventListener('playing',()=>{if(PUB)chSend({k:'ps',id:lCur,s:1});else if(!disp())armStart(lCur)});
+qa.addEventListener('error',()=>{if(qa.getAttribute('src')){if(PUB)chSend({k:'perr',id:lCur});else ytErr(lCur)}});
+function lSend(op,tr){if(!tr||!tr.q)return;if(disp()){const m={k:'lm',op,q:tr.q,r:tr.r};if(op==='pre')m.f={[tr.q]:FILES[tr.q],[tr.r]:FILES[tr.r]};chSend(m)}else lOp(op,tr.q,tr.r)}
 let tArm=0,armAt=0;
-function armStart(id){if(tState==='arm'&&S.cur&&S.cur.yt===id){tState='run';tEnd=Date.now()+tArm;lastS=-1;paintTimer();chSync()}}
+function armStart(id){if(tState==='arm'&&S.cur&&key(S.cur)===id){tState='run';tEnd=Date.now()+tArm;lastS=-1;paintTimer();chSync()}}
 function playTrack(tr,extract){const st=extract?startOf():0;
  if(tr.yt){mPlay(tr.yt,st);return}
+ if(tr.q){lSend('play',tr);return}
  au.onloadedmetadata=extract?()=>{const d=au.duration;if(isFinite(d)&&d>70)au.currentTime=d*(.2+Math.random()*.25);au.play().catch(()=>{})}:null;
  au.src=tr.src;au.load();if(!extract)au.play().catch(()=>{})}
-function pauseAll(){try{au.pause()}catch(e){}mPause();const v=document.getElementById('vid');v&&v.pause()}
-function resumeTrack(tr){if(tr&&tr.yt)mResume();else au.play().catch(()=>{})}
+function pauseAll(){try{au.pause();qa.pause();rv.pause()}catch(e){}if(disp())chSend({k:'lm',op:'pause'});mPause();const v=document.getElementById('vid');v&&v.pause()}
+function resumeTrack(tr){if(tr&&tr.yt)mResume();else if(tr&&tr.q)lSend('resume',tr);else au.play().catch(()=>{})}
 
 /* ---------- sons ---------- */
 let ac;
@@ -261,15 +277,15 @@ function chip(){if(party())return'Bonne année '+yearNext()+' !';const r=rem(),s
  return'Minuit dans '+hms(r).slice(3)}
 
 /* ---------- thèmes ---------- */
-function thList(){const out=[];Object.keys(PL.bt).forEach((n,i)=>out.push({n,c:THEMES[i%THEMES.length][1],kind:'f',cnt:PL.bt[n].length}));
+function thList(){const out=[];const lt=PUB&&RT&&RT.lt?RT.lt:Object.keys(PL.bt).map(n=>[n,PL.bt[n].length]);lt.forEach(([n,c],i)=>out.push({n,c:THEMES[i%THEMES.length][1],kind:'f',cnt:c}));
  if(ytOK)YT_THEMES.forEach(t=>out.push(Object.assign({kind:'y'},t)));
  if(!out.length)THEMES.forEach(([n,c])=>out.push({n,c,kind:'m'}));return out}
 const curTheme=()=>thList().find(t=>t.n===S.thn);
 async function pickTrack(){const th=curTheme();S.rev=false;S.cur=null;loadedKey='';if(!th||th.kind==='m')return;
  let L;if(th.kind==='f')L=PL.bt[th.n];else{S.loading=true;if(S.scr==='pl')render();L=(await ytIds(th.list)).map(id=>({yt:id}));S.loading=false}
- L=(L||[]).filter(x=>!BAD.has(x.yt));if(!L.length)return;
+ L=(L||[]).filter(x=>!BAD.has(key(x)));if(!L.length)return;
  let used=S.played[th.n]||[],free=L.filter(x=>!used.includes(key(x)));if(!free.length){used=[];free=L}
- const tr=Object.assign({},free[Math.floor(Math.random()*free.length)]);used.push(key(tr));S.played[th.n]=used;S.cur=tr;if(tr.yt)mPre(tr.yt,startOf())}
+ const tr=Object.assign({},free[Math.floor(Math.random()*free.length)]);used.push(key(tr));S.played[th.n]=used;S.cur=tr;if(tr.yt)mPre(tr.yt,startOf());else if(tr.q)lSend('pre',tr)}
 
 /* ---------- buzzers sur téléphone ---------- */
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
@@ -354,16 +370,17 @@ scr.cd=()=>`<div class="top"><span>Compte à rebours</span><span id="clock"></sp
 
 scr.bt=()=>{const L=thList(),m=L[0]&&L[0].kind==='m';return`${top('<b>Blind test : choisissez un thème</b>')}
 <div class="grow"><div class="themes">${L.map((t,i)=>`<button id="th-${i}" style="--c:${t.c}" class="${S.done.includes(t.n)?'done':''}">${esc(t.n)}${t.cnt?' ('+t.cnt+')':''}${S.done.includes(t.n)?' ✓':''}</button>`).join('')}</div>
+${Object.keys(PL.bt).length?(pickMsg?`<p class="hint">${esc(pickMsg)}</p>`:''):'<p class="hint">📁 Pour tes extraits sans pub ni attente : clique sur « Charger mon dossier » et choisis le dossier <b>Blind test soirée</b> dans Téléchargements.</p>'}
 ${m?'<p class="hint">Musique non intégrée ici : ouvrez la page depuis son adresse internet pour les thèmes YouTube, ou lancez la musique depuis un téléphone.</p>':''}</div>
 ${board()}
-<div class="row"><button id="go-home">Accueil</button><button id="go-rk">Classement</button><button id="go-bz">Buzzers sur téléphone 📱</button><button id="pickbtn">Ajouter mes musiques</button></div>`};
+<div class="row"><button id="go-home">Accueil</button><button id="go-rk">Classement</button><button id="go-bz">Buzzers sur téléphone 📱</button><button id="pickbtn"${Object.keys(PL.bt).length?'':' class="cta"'}>📁 Charger mon dossier</button></div>`};
 
-scr.pl=()=>{const th=curTheme()||{n:S.thn,c:'#fff',kind:'m'},tr=S.cur,A=th.kind!=='m',Y=tr&&tr.yt;
+scr.pl=()=>{const th=curTheme()||{n:S.thn,c:'#fff',kind:'m'},tr=S.cur,A=th.kind!=='m',Y=tr&&(tr.yt||tr.q);
  let mid;
  if(S.loading)mid='<h2>Chargement des morceaux…</h2>';
  else if(A&&!tr)mid='<h2>Aucun morceau disponible pour ce thème.</h2><p class="state">Choisissez un autre thème.</p>';
  else if(tr&&S.rev)mid=`<div class="answer${Y?' half':''}"><p>Morceau ${S.track} : c'était…</p><div class="disp">${esc(tr.t||'…')}</div><p>${esc(tr.a)}</p></div>`;
- else mid=`<div class="clock"><div class="ring" id="ring" style="--p:100"><b id="sec">${TRACK_SEC}</b></div><div><h2>Morceau ${S.track}</h2><p class="state" id="st"></p></div></div>`;
+ else mid=`<div class="clock"><div class="ring" id="ring" style="--p:100"><b id="sec">${tSec()}</b></div><div><h2>Morceau ${S.track}</h2><p class="state" id="st"></p></div></div>`;
  if(bzWin>=0&&!S.rev&&!S.loading){const w=teams()[bzWin];mid+=`<div class="buzz" id="bzw" style="--c:${w.c}"><svg viewBox="0 0 48 48" width="70" height="70"><path d="M24 6c-8 0-13 6-13 14v9l-4 6h34l-4-6v-9c0-8-5-14-13-14z" fill="${w.c}"/><circle cx="24" cy="40" r="4" fill="${w.c}"/></svg><div><p>Premier à buzzer</p><div class="disp">${esc(w.n)}</div></div></div>`}
  if(disp()&&tr&&!S.rev)mid+=`<div class="regie">🎧 Réponse (visible seulement sur ton écran) : <b>${esc(tr.t||'chargement…')}</b>${tr.a?' · '+esc(tr.a):''}</div>`;
  const bzBtns=bzWin>=0&&!S.rev?'<button class="cta" id="bz-ok">Bonne réponse (+1)</button><button id="bz-no">Mauvaise réponse</button>':'';
@@ -417,6 +434,7 @@ let shown='';
 function render(){
  const same=shown===S.scr,fid=document.activeElement&&document.activeElement.id;
  app.innerHTML=scr[S.scr]();shown=S.scr;
+ document.body.dataset.lv=!disp()&&S.scr==='pl'&&S.cur&&S.cur.q&&S.rev?'reveal':'off';
  document.body.dataset.yt=disp()?'off':S.scr==='pl'&&S.cur&&S.cur.yt?(S.rev?'reveal':'hide'):S.scr==='sing'&&kSong()&&kSong().yt?'sing':'off';
  const pref={home:'go-bt',bt:'th-0',bz:'bz-back',pl:bzWin>=0&&!S.rev?'bz-ok':S.rev?'next':'run',rk:'go-bt',ka:kSong()?'go-sing':'spin',cd:'back',tm:'go-home',sing:'pp'}[S.scr];
  const el=PUB?null:(same&&fid&&document.getElementById(fid))||document.getElementById(pref)||app.querySelector('button');
@@ -425,7 +443,7 @@ function render(){
  if(S.scr==='cd')paintCd();
  save();bzAll();chSync();
 }
-function chSync(force){if(PUB||!CH)return;const m={k:'st',S:Object.assign({},S,{kt:S.kt&&S.kt.src?null:S.kt}),rt:{tState,tEnd,tLeft,tArm,bzWin,bzOut,bzOn,bzErr,cnt:teams().map((t,i)=>bzCount(i)),ytOK,ytMsg,kLoading,kn:KPOOL?KPOOL.length:0,testEnd,partyUntil}};
+function chSync(force){if(PUB||!CH)return;const m={k:'st',S:Object.assign({},S,{kt:S.kt&&S.kt.src?null:S.kt}),rt:{tState,tEnd,tLeft,tArm,bzWin,bzOut,bzOn,bzErr,cnt:teams().map((t,i)=>bzCount(i)),ytOK,ytMsg,kLoading,kn:KPOOL?KPOOL.length:0,testEnd,partyUntil,lt:Object.keys(PL.bt).map(n=>[n,PL.bt[n].length])}};
  const j=JSON.stringify(m);if(!force&&j===lastSync)return;lastSync=j;chSend(m)}
 function go(s){if(s==='bz'){if(S.scr!=='bz')S.bzBack=S.scr==='pl'?'pl':'bt';bzStart()}if(S.scr==='pl'&&s==='bz'){if(tState==='run'){tLeft=Math.max(0,tEnd-Date.now());tState='stop'}}
  if(s==='cd'&&S.scr!=='cd')S.back=S.scr;if(S.scr==='pl'||S.scr==='sing'||s==='cd')pauseAll();S.scr=s;S.confirm=false;if(s!=='pl')stopTimer();
@@ -435,14 +453,14 @@ function go(s){if(s==='bz'){if(S.scr!=='bz')S.bzBack=S.scr==='pl'?'pl':'bt';bzSt
 let tEnd=0,lastS=-1,tState='idle',tLeft=0;
 function stopTimer(){tEnd=0;tState='idle';lastS=-1}
 function paintTimer(){const ring=document.getElementById('ring');
- let left=TRACK_SEC*1000;
+ let left=tSec()*1000;
  if(tState==='run')left=Math.max(0,tEnd-Date.now());if(tState==='arm')left=tArm;if(tState==='over')left=0;if(tState==='stop')left=tLeft;
  const s=Math.ceil(left/1000);
  if(tState==='run'&&s!==lastS){lastS=s;if(s<=5&&s>0)lsfx.tick()}
  if(tState==='run'&&left<=0){tState='over';if(S.cur&&!PUB)pauseAll();lsfx.buzz();bzAll()}
  if(!ring)return;
  const sec=document.getElementById('sec'),st=document.getElementById('st')||{},run=document.getElementById('run'),A=!!S.cur;
- ring.style.setProperty('--p',left/(TRACK_SEC*10));sec.textContent=s;
+ ring.style.setProperty('--p',left/(tSec()*10));sec.textContent=s;
  ring.style.background=s<=5&&tState==='run'?'conic-gradient(var(--pink) calc(var(--p)*1%),var(--bg2) 0)':'';
  st.textContent=PUB?({arm:'Écoutez bien…',idle:'Prêts ?',run:'Qui reconnaît ce morceau ?',stop:'Alors, c\u2019est quoi ?',over:'Temps écoulé !'}[tState]||''):tState==='arm'?'Chargement de l\u2019extrait…':tState==='idle'?(A?'Prêts ? Appuyez sur OK pour lancer l\u2019extrait.':'Lancez la musique, puis démarrez le chrono.'):tState==='run'?'À vous de trouver le titre et l\u2019artiste !':tState==='stop'?'Trouvé ? Révélez la réponse et donnez les points.':'Temps écoulé ! Révélez la réponse et donnez les points.';
  if(run)run.textContent=A?(tState==='arm'?'Annuler':tState==='run'?'Stop, on a trouvé !':tState==='idle'?'Lancer l\u2019extrait':'Réécouter'):(tState==='run'?'Arrêter le chrono':'Démarrer le chrono');
@@ -496,16 +514,16 @@ function act(id,btn){
   case 'bz-back':{const b=S.bzBack||'bt';if(b==='pl'&&curTheme()){S.scr='pl';render()}else go('bt');return}
   case 'bz-ok':{const i=bzWin;if(i<0)return;award(i,1);S.hist.push(i);sfx.pt();return act('rev')}
   case 'bz-no':{if(bzWin<0)return;bzOut.push(bzWin);bzWin=-1;sfx.buzz();
-   if(bzOut.length<S.nt){if(S.cur&&S.cur.yt){tState='arm';tArm=Math.max(tLeft,3000);armAt=Date.now();resumeTrack(S.cur)}else{tState='run';tEnd=Date.now()+Math.max(tLeft,3000);lastS=-1;if(S.cur)resumeTrack(S.cur)}}render();return}
+   if(bzOut.length<S.nt){if(S.cur&&(S.cur.yt||S.cur.q)){tState='arm';tArm=Math.max(tLeft,3000);armAt=Date.now();resumeTrack(S.cur)}else{tState='run';tEnd=Date.now()+Math.max(tLeft,3000);lastS=-1;if(S.cur)resumeTrack(S.cur)}}render();return}
   case 'undo':if(S.hist.length)award(S.hist.pop(),-1);return render();
   case 'run':{const tr=S.cur;
    if(tState==='run'){tLeft=Math.max(0,tEnd-Date.now());tState='stop';if(tr)pauseAll();paintTimer()}
    else if(tState==='arm'){tState='idle';if(tr)pauseAll();paintTimer()}
-   else if(tr&&tr.yt){tState='arm';tArm=TRACK_SEC*1000;armAt=Date.now();if(loadedKey===key(tr))resumeTrack(tr);else{loadedKey=key(tr);playTrack(tr,true)}paintTimer()}
+   else if(tr&&(tr.yt||tr.q)){tState='arm';tArm=tSec()*1000;armAt=Date.now();if(loadedKey===key(tr))resumeTrack(tr);else{loadedKey=key(tr);playTrack(tr,true)}paintTimer()}
    else{tState='run';tEnd=Date.now()+TRACK_SEC*1000;lastS=-1;if(tr){if(loadedKey===key(tr))resumeTrack(tr);else{loadedKey=key(tr);playTrack(tr,true)}}else sfx.go();paintTimer()}chSync();return}
-  case 'ban':{const tr=S.cur;if(tr&&tr.yt){BAD.add(tr.yt);BANS.push(tr.yt);try{localStorage.setItem('soireeBans',JSON.stringify(BANS))}catch(e){}}return act('next')}
+  case 'ban':{const tr=S.cur;if(tr&&(tr.yt||tr.q)){BAD.add(key(tr));BANS.push(key(tr));try{localStorage.setItem('soireeBans',JSON.stringify(BANS))}catch(e){}}return act('next')}
   case 'open-ecran':{const w=window.open(location.pathname+'?ecran=1','soiree-ecran','popup=yes,width=1280,height=720');w&&w.focus();return}
-  case 'rev':{const tr=S.cur;S.rev=true;if(tState==='arm')tLeft=tArm;tState='stop';if(tr){if(loadedKey===key(tr))resumeTrack(tr);else{loadedKey=key(tr);playTrack(tr,true)}}ytMeta(tr);return render()}
+  case 'rev':{const tr=S.cur;S.rev=true;if(tState==='arm')tLeft=tArm;tState='stop';if(tr&&tr.q){lSend('rev',tr);return render()}if(tr){if(loadedKey===key(tr))resumeTrack(tr);else{loadedKey=key(tr);playTrack(tr,true)}}ytMeta(tr);return render()}
   case 'next':S.track++;pauseAll();stopTimer();bzReset();pickTrack().then(render);return render();
   case 'pickbtn':document.getElementById('pick').click();return;
   case 'pp':{const sg=kSong();let playing;
@@ -541,6 +559,11 @@ function spin(){if(spinning)return;if(!(KPOOL&&KPOOL.length)&&(ytOK||PL.ka.lengt
 document.addEventListener('click',e=>{if(BZ||PUB)return;const b=e.target.closest('button');if(b&&b.id&&!b.disabled){act(b.id,b);bzAll()}});
 document.addEventListener('change',async e=>{if(e.target.id!=='pick')return;const fs=[...e.target.files],lrc={},p={blindtest:{},karaoke:[]};
  const rel=f=>f.webkitRelativePath||f.name;
+ const pj=fs.find(f=>/(^|\/)playlist\.json$/i.test(rel(f)));
+ if(pj){let j=null;try{j=JSON.parse(await pj.text())}catch(x){}const root=rel(pj).replace(/playlist\.json$/i,'');
+  if(j&&j.blindtest){for(const f of fs){const r=rel(f);if(r.startsWith(root))FILES[r.slice(root.length)]=f}
+   for(const th of Object.keys(j.blindtest))p.blindtest[th]=j.blindtest[th].filter(x=>FILES[x.q]&&FILES[x.r]);
+   loadPL(p);S.played={};pickMsg=Object.values(p.blindtest).reduce((n,l)=>n+l.length,0)+' extraits chargés ✅';render();return}}
  for(const f of fs)if(/\.lrc$/i.test(f.name))lrc[rel(f).replace(/\.lrc$/i,'')]=await f.text();
  for(const f of fs){if(!/\.(mp3|m4a|aac|ogg|oga|wav|flac|mp4|webm)$/i.test(f.name))continue;const parts=rel(f).split('/'),o=Object.assign(parseName(f.name),{src:URL.createObjectURL(f)});
   if(parts.some(x=>/^karaok/i.test(x))){o.v=/\.(mp4|webm)$/i.test(f.name);o.lrc=lrc[rel(f).replace(/\.[^.]+$/,'')]||'';p.karaoke.push(o)}
@@ -586,8 +609,9 @@ function pubStart(){document.body.classList.add('pub');document.title='Écran pr
   if(m.k==='st'){const prevScr=S.scr;S=Object.assign(fresh(),m.S);RT=m.rt||{};
    ({tState,tEnd,tLeft,tArm,bzWin,bzOut,bzOn,bzErr,ytOK,ytMsg,kLoading,testEnd,partyUntil}=Object.assign({tState:'idle',tEnd:0,tLeft:0,tArm:0,bzWin:-1,bzOut:[],bzOn:false,bzErr:'',ytOK:false,ytMsg:'',kLoading:false,testEnd:0,partyUntil:0},RT));
    KPOOL=RT.kn?new Array(RT.kn).fill({}):null;
-   const j=JSON.stringify([m.S,RT.bzWin,RT.bzOut,RT.bzOn,RT.cnt,RT.ytMsg,RT.ytOK,RT.tState==='arm',RT.tState==='idle']);if(j!==shownJ||prevScr!==S.scr){shownJ=j;if(!spinning)render()}else if(S.scr==='pl')paintTimer();return}
+   const j=JSON.stringify([m.S,RT.bzWin,RT.bzOut,RT.bzOn,RT.cnt,RT.ytMsg,RT.ytOK,RT.tState==='arm',RT.tState==='idle',RT.lt]);if(j!==shownJ||prevScr!==S.scr){shownJ=j;if(!spinning)render()}else if(S.scr==='pl')paintTimer();return}
   if(m.k==='m'){if(m.op==='pre')pPreload(m.id,m.st);else if(m.op==='play')pPlay(m.id,m.st);else if(m.op==='resume')pResume();else if(m.op==='pause'){PRE='';try{YTP&&YTP.pauseVideo()}catch(x){}}return}
+  if(m.k==='lm'){if(m.f)for(const k in m.f)if(m.f[k])FILES[k]=m.f[k];lOp(m.op,m.q,m.r);return}
   if(m.k==='sfx'&&SFX[m.n]){SFX[m.n]();return}
   if(m.k==='fx'){const el=document.getElementById(m.id);if(el){const r=el.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,m.c,m.n)}return}
   if(m.k==='spin'&&S.scr==='ka'){spinning=true;spinAnim(()=>{spinning=false;shownJ=''});return}};
