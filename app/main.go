@@ -27,6 +27,8 @@ var webFS embed.FS
 
 const mediaName = "Blind test soirée"
 
+const version = 5
+
 var upgrader = websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }}
 
 type client struct {
@@ -115,6 +117,27 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}()
+	if c.role == "phone" {
+		// Le programme renvoie lui-même le dernier état aux téléphones toutes les 1,5 s :
+		// ils restent « connectés » même si le navigateur du PC ralentit la page (fenêtre cachée).
+		go func() {
+			t := time.NewTicker(1500 * time.Millisecond)
+			defer t.Stop()
+			for {
+				select {
+				case <-stop:
+					return
+				case <-t.C:
+					h.mu.Lock()
+					last := h.last[c.code]
+					h.mu.Unlock()
+					if last != nil {
+						c.send(last)
+					}
+				}
+			}
+		}()
+	}
 	for {
 		_, msg, err := conn.ReadMessage()
 		if err != nil {
@@ -211,6 +234,32 @@ func openBrowser(url string) {
 
 func main() {
 	media := findMedia()
+	// Déjà lancé ? On ouvre simplement la page au lieu de démarrer un second programme.
+	for p := 8031; p < 8041; p++ {
+		cl := http.Client{Timeout: 700 * time.Millisecond}
+		if r, err := cl.Get(fmt.Sprintf("http://127.0.0.1:%d/api/info", p)); err == nil {
+			var j map[string]any
+			json.NewDecoder(r.Body).Decode(&j)
+			r.Body.Close()
+			if j["local"] == true && j["v"] == float64(version) {
+				fmt.Println("Le programme tourne déjà : j'ouvre la page.")
+				openBrowser(fmt.Sprintf("http://localhost:%d/", p))
+				time.Sleep(4 * time.Second)
+				return
+			}
+			if j["local"] == true {
+				fmt.Println("Une ANCIENNE version du programme est encore ouverte.")
+				fmt.Println("Ferme sa fenêtre noire : celle-ci démarrera toute seule ensuite.")
+				for {
+					time.Sleep(time.Second)
+					if _, err := cl.Get(fmt.Sprintf("http://127.0.0.1:%d/api/info", p)); err != nil {
+						break
+					}
+				}
+				break
+			}
+		}
+	}
 	port := 0
 	var ln net.Listener
 	for p := 8031; p < 8041; p++ {
@@ -232,7 +281,7 @@ func main() {
 	mux.HandleFunc("/api/info", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		json.NewEncoder(w).Encode(map[string]any{"local": true, "ips": lanIPs(), "port": port, "media": media != ""})
+		json.NewEncoder(w).Encode(map[string]any{"v": version, "local": true, "ips": lanIPs(), "port": port, "media": media != ""})
 	})
 	if media != "" {
 		mux.Handle("/media/", http.StripPrefix("/media/", http.FileServer(http.Dir(media))))
