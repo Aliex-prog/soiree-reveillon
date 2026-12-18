@@ -215,8 +215,33 @@ const YT_KARA_SONGS=[
 /* Thèmes sans musique intégrée (si rien d'autre n'est disponible) */
 const THEMES=[['Années 80','#d6b25e'],['Disney','#c98a93'],['Musiques de films','#8fb0c8'],['Années 90','#a6c29b'],
  ['Années 2000','#c9a27e'],['Chanson française','#b39ac9'],['Séries TV','#d8c9a3'],['Dessins animés','#9cc3bd']];
-const KARA=['Un tube des années 80','Une chanson Disney','Une chanson française','Un slow langoureux','Un tube de l\u2019été',
- 'Une chanson de film','Un duo célèbre','Une chanson choisie par l\u2019équipe adverse','Un générique de dessin animé','Une chanson à crier tous ensemble'];
+/* Karaoké : thèmes (la personne choisit sa chanson) et chansons imposées (ouvertes sur YouTube dans un nouvel onglet) */
+const KARA=['Une chanson française de ton choix','Un tube des années 80','Une chanson Disney','Un slow langoureux','Un tube de l\u2019été',
+ 'Un duo : choisis ton partenaire','Une chanson K-pop','Un grand classique de la variété française','Une chanson de film','Une chanson à chanter tous ensemble',
+ 'Une chanson des années 2000','Une chanson choisie par les autres'];
+const KSONGS=[
+ ['Les Lacs du Connemara','Michel Sardou'],['Je vais t\u2019aimer','Michel Sardou'],['Femme libérée','Cookie Dingler'],['Les Démons de minuit','Images'],
+ ['Nuit de folie','Début de Soirée'],['Ça plane pour moi','Plastic Bertrand'],['Alexandrie Alexandra','Claude François'],['Le Téléphone pleure','Claude François'],
+ ['L\u2019Été indien','Joe Dassin'],['Les Champs-Élysées','Joe Dassin'],['Il jouait du piano debout','France Gall'],['Ella, elle l\u2019a','France Gall'],
+ ['Voyage, voyage','Desireless'],['Mourir sur scène','Dalida'],['Gigi l\u2019amoroso','Dalida'],['Quand la musique est bonne','Jean-Jacques Goldman'],
+ ['Envole-moi','Jean-Jacques Goldman'],['Je te donne','Jean-Jacques Goldman & Michael Jones'],['Aïcha','Khaled'],['Allumer le feu','Johnny Hallyday'],
+ ['Que je t\u2019aime','Johnny Hallyday'],['L\u2019Aventurier','Indochine'],['J\u2019ai demandé à la lune','Indochine'],['La Corrida','Francis Cabrel'],
+ ['Je l\u2019aime à mourir','Francis Cabrel'],['Foule sentimentale','Alain Souchon'],['Marcia Baïla','Les Rita Mitsouko'],['Elle a les yeux revolver','Marc Lavoine'],
+ ['Pour que tu m\u2019aimes encore','Céline Dion'],['Je suis malade','Lara Fabian'],['La Tribu de Dana','Manau'],['Belle','Notre-Dame de Paris'],
+ ['Les Rois du monde','Roméo et Juliette'],['Tous les mêmes','Stromae'],['Alors on danse','Stromae'],['Formidable','Stromae'],
+ ['Dernière danse','Indila'],['Tourner dans le vide','Indila'],['Je veux','Zaz'],['Bella','Maître Gims'],['Est-ce que tu m\u2019aimes ?','Maître Gims'],
+ ['Sapés comme jamais','Maître Gims'],['Djadja','Aya Nakamura'],['Pookie','Aya Nakamura'],['Balance ton quoi','Angèle'],['Tout oublier','Angèle & Roméo Elvis'],
+ ['Les Yeux de la mama','Kendji Girac'],['Andalouse','Kendji Girac'],['Ma philosophie','Amel Bent'],['Sous le vent','Garou & Céline Dion'],
+ ['Un homme debout','Claudio Capéo'],['Ma liberté de penser','Florent Pagny'],['Savoir aimer','Florent Pagny'],['Ces soirées-là','Yannick'],
+ ['Pour un flirt','Michel Delpech'],['Le Sud','Nino Ferrer'],['Aline','Christophe'],['Partenaire particulier','Partenaire Particulier'],
+ ['Lambé an dro','Matmatah'],['Le Bal masqué','La Compagnie Créole'],['Évidemment','Kendji Girac'],['Ta reine','Angèle'],
+ ['On écrit sur les murs','Kids United'],['Jeune et con','Saez'],['Mistral gagnant','Renaud'],['Laisse-moi kiffer','Tiken Jah Fakoly'],
+ ['Dommage','Bigflo & Oli'],['Ferme les yeux et imagine-toi','Soprano'],['En feu','Soprano'],['Le Coach','Soprano'],
+ ['Saint-Claude','Christine and the Queens'],['Tombé sous le charme','Christophe Maé'],['On s\u2019attache','Christophe Maé'],
+ ['Libérée, délivrée','La Reine des neiges'],['Ce rêve bleu','Aladdin'],['L\u2019Histoire de la vie','Le Roi lion'],['Hakuna Matata','Le Roi lion'],
+ ['How You Like That','BLACKPINK'],['DDU-DU DDU-DU','BLACKPINK'],['Pink Venom','BLACKPINK'],['Money','LISA'],['APT.','ROSÉ & Bruno Mars'],
+ ['Bang Bang Bang','BIGBANG'],['Fantastic Baby','BIGBANG'],['Dynamite','BTS'],['Gangnam Style','PSY'],
+ ['Legends Never Die','League of Legends'],['RISE','League of Legends']];
 const TRACK_SEC=30,EXTRACT_START=40;
 /* =============================== */
 
@@ -250,7 +275,7 @@ let YTP=null,ytOK=false,lastP='',loadedKey='',ytMsg='';
 const LISTS={},BAD=new Set(BANS);let ytQ=Promise.resolve();
 if(!BZ&&/^https?:$/.test(location.protocol)){
  window.onYouTubeIframeAPIReady=()=>{try{YTP=new YT.Player('yt',{width:640,height:360,playerVars:{controls:0,rel:0,playsinline:1,disablekb:1,iv_load_policy:3,fs:0,origin:location.origin},
-  events:{onReady:()=>{ytOK=true;try{YTP.getIframe().tabIndex=-1}catch(e){}if(PUB){chSend({k:'alive'});return}KPOOL=null;if(S.scr==='ka'||S.scr==='home')loadKara();render()},
+  events:{onReady:()=>{ytOK=true;try{YTP.getIframe().tabIndex=-1}catch(e){}if(PUB){chSend({k:'alive'});return}KPOOL=null;render()},
   onStateChange:e=>{const id=vidId();if(e.data===1&&PRE&&PRE===id){try{YTP.pauseVideo()}catch(x){}PRE='';return}if(PRE)return;
    if(PUB){chSend({k:'ps',id,s:e.data});return}if(!disp()){lastPS=e.data;if(e.data===1)armStart(id)}},
   onError:()=>{const id=vidId();if(PUB)chSend({k:'perr',id});else ytErr(id)}}})}catch(e){}};
@@ -496,14 +521,23 @@ scr.rk=()=>{const t=teams(),mx=Math.max(1,...t.map(x=>x.s)),hi=Math.max(...t.map
 <div class="rank">${t.slice().sort((a,b)=>b.s-a.s).map(x=>`<div class="bar" style="--c:${x.c}"><span>${esc(x.n)}</span><i style="width:${x.s/mx*100}%"></i><span class="disp" style="color:${x.c}">${x.s}</span></div>`).join('')}</div></div>
 <div class="row"><button class="cta" id="go-bt">Continuer le blind test</button><button id="go-home">Accueil</button></div>`};
 
-scr.ka=()=>{const who=S.kw,sg=kSong(),w=kWhat(),n=KPOOL?KPOOL.length:0;
+const kPeople=()=>(S.people||'').split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
+const kPool=()=>S.kmode==='p'&&kPeople().length?kPeople().map((n,i)=>({n,c:COLORS[i%COLORS.length]})):teams();
+const ytSearch=q=>'https://www.youtube.com/results?search_query='+encodeURIComponent(q);
+scr.ka=()=>{const who=S.kw,k=S.kt&&typeof S.kt==='object'?S.kt:null,P=kPeople();
+ const what=k?(k.th?k.th:k.t+' · '+k.a):'?';
+ const res=k&&!spinning?(k.th?`<div class="row" style="justify-content:center"><input id="kq" placeholder="La chanson choisie (titre, artiste)…" value="${esc(S.kq||'')}" style="flex:1;max-width:28em"><button class="cta" id="k-yt">▶ Chercher sur YouTube</button></div>`
+  :`<div class="row" style="justify-content:center"><button class="cta" id="k-yt">▶ Ouvrir sur YouTube</button><button id="k-other">Autre chanson</button></div>`):'';
  return`${top('<b>Karaoké</b>')}
 <div class="grow"><div class="kara">
- <div class="slot" id="s-who" style="--c:${who&&who.c||'var(--gold)'}"><p>Qui chante ?</p><div class="disp" id="who">${who?esc(who.n):'?'}</div></div>
- <div class="slot" id="s-what"><p>Quelle chanson ?</p><div class="disp" id="what">${w?esc(w):'?'}</div></div>
-</div></div>
-<div class="row" style="justify-content:center">${sg?'<button class="cta" id="go-sing">Chanter !</button>':''}<button class="${sg?'':'cta'}" id="spin">Tourner la roulette</button><button id="go-home">Accueil</button></div>
-<p class="hint">${kLoading?'Chargement des chansons…':n?n+' chansons karaoké avec les paroles à l\u2019écran.':'Pas de chansons intégrées ici : la roulette propose un style à chanter.'}</p>`};
+ <div class="slot" id="s-who" style="--c:${who&&who.c||'var(--gold)'}"><p>Qui chante ?</p><div class="disp" id="who">${who?esc(who.n):'?'}</div></div>
+ <div class="slot" id="s-what"><p>${k&&k.th?'Thème':k?'Chanson imposée':'Quoi ?'}</p><div class="disp" id="what">${esc(k&&!k.th?k.t:what)}</div>${k&&!k.th?`<p style="color:var(--ink);font-size:1.2em">${esc(k.a)}</p>`:''}</div>
+</div>${res}</div>
+<div class="row" style="justify-content:center"><button class="${k?'':'cta'}" id="spin">Tourner la roue</button>
+<button id="k-mode">Tirer parmi : ${S.kmode==='p'?'les personnes ('+P.length+')':'les équipes'}</button>
+<button id="k-what">Tirage : ${{s:'chanson imposée',t:'thème',m:'thème ou chanson'}[S.kwhat||'m']}</button><button id="go-home">Accueil</button></div>
+${S.kmode==='p'?`<div class="row" style="justify-content:center"><textarea id="kpeople" rows="2" placeholder="Prénoms des invités, séparés par des virgules" style="flex:1;max-width:46em;font:inherit;background:rgba(255,255,255,.03);color:inherit;border:1px solid var(--line);border-radius:.35em;padding:.5em .7em">${esc(S.people||'')}</textarea></div>`:''}
+<p class="hint">La vidéo s\u2019ouvre dans un nouvel onglet : tu gères les pubs, puis tu la passes en plein écran.</p>`};
 
 let LY=[];
 scr.sing=()=>{const sg=kSong();if(!sg)return scr.ka();const who=S.kw||{n:'',c:'var(--gold)'};LY=sg.src&&!sg.v?lrcParse(sg.lrc):[];
@@ -525,7 +559,7 @@ function render(){
  app.innerHTML=scr[S.scr]();shown=S.scr;
  document.body.dataset.lv=!disp()&&S.scr==='pl'&&S.cur&&S.cur.q&&S.rev?'reveal':'off';
  document.body.dataset.yt=disp()?'off':S.scr==='pl'&&S.cur&&S.cur.yt?(S.rev?'reveal':'hide'):S.scr==='sing'&&kSong()&&kSong().yt?'sing':'off';
- const pref={home:'go-bt',bt:'th-0',bz:'bz-back',pl:bzWin>=0&&!S.rev?'bz-ok':S.rev?'next':'run',rk:'go-bt',ka:kSong()?'go-sing':'spin',cd:'back',tm:'go-home',sing:'pp'}[S.scr];
+ const pref={home:'go-bt',bt:'th-0',bz:'bz-back',pl:bzWin>=0&&!S.rev?'bz-ok':S.rev?'next':'run',rk:'go-bt',ka:S.kt&&!S.kt.th?'k-yt':'spin',cd:'back',tm:'go-home',sing:'pp'}[S.scr];
  const el=PUB?null:(same&&fid&&document.getElementById(fid))||document.getElementById(pref)||app.querySelector('button');
  el&&el.focus();
  if(S.scr==='pl')paintTimer();
@@ -536,7 +570,7 @@ function chSync(force){if(PUB||!CH)return;const m={k:'st',S:Object.assign({},S,{
  const j=JSON.stringify(m);if(!force&&j===lastSync)return;lastSync=j;chSend(m)}
 function go(s){if(s==='bz'){if(S.scr!=='bz')S.bzBack=S.scr==='pl'?'pl':'bt';bzStart()}if(S.scr==='pl'&&s==='bz'){if(tState==='run'){tLeft=Math.max(0,tEnd-Date.now());tState='stop'}}
  if(s==='cd'&&S.scr!=='cd')S.back=S.scr;if(S.scr==='pl'||S.scr==='sing'||s==='cd')pauseAll();S.scr=s;S.confirm=false;if(s!=='pl')stopTimer();
- if(s==='ka'&&!(KPOOL&&KPOOL.length))loadKara();render();if(s==='sing')startSong()}
+ render();if(s==='sing')startSong()}
 
 /* ---------- chrono du blind test ---------- */
 let tEnd=0,lastS=-1,tState='idle',tLeft=0;
@@ -626,6 +660,10 @@ function act(id,btn){
   case 'reset':if(!S.confirm){S.confirm=true;return render()}S.sc=[0,0,0,0];S.hist=[];S.done=[];S.confirm=false;return render();
   case 'fs':try{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();p&&p.catch&&p.catch(()=>{})}catch(e){}return;
   case 'spin':return spin();
+  case 'k-mode':S.kmode=S.kmode==='p'?'t':'p';return render();
+  case 'k-what':S.kwhat={m:'s',s:'t',t:'m'}[S.kwhat||'m'];return render();
+  case 'k-other':if(S.kt&&!S.kt.th){S.kt=kPickSong();render()}return;
+  case 'k-yt':{const k=S.kt;if(!k)return;const q=k.th?((S.kq||'').trim()||k.th.replace(/^Une? /,''))+' karaoké':k.t+' '+k.a+' karaoké';window.open(ytSearch(q),'_blank');return}
  }
 }
 let spinning=false;
@@ -633,16 +671,18 @@ function nextKara(){const K=(KPOOL||[]).filter(x=>!BAD.has(x.yt));if(!K.length)r
  let free=K.filter(x=>!S.sung.includes(key(x)));if(!free.length){S.sung=[];free=K}
  const fx=free.filter(x=>x.x);if(fx.length&&Math.random()<.2)free=fx;else if(free.length>fx.length)free=free.filter(x=>!x.x);
  const w=Object.assign({},free[Math.floor(Math.random()*free.length)]);S.sung.push(key(w));return w}
-function spinAnim(done){const pool=teams().concat([{n:'Tout le monde !',c:'#ffffff'}]);
+function spinAnim(done){const pool=kPool();
  const a=document.getElementById('who'),b=document.getElementById('what'),sa=document.getElementById('s-who');if(!a||!b||!sa)return done();
- let k=0;const iv=setInterval(()=>{k++;const x=pool[k%pool.length];a.textContent=x.n;sa.style.setProperty('--c',x.c);b.textContent=KARA[(k*3)%KARA.length];lsfx.tick();
+ let k=0;const iv=setInterval(()=>{k++;const x=pool[k%pool.length];a.textContent=x.n;sa.style.setProperty('--c',x.c);b.textContent=k%2?KARA[(k*3)%KARA.length]:KSONGS[(k*7)%KSONGS.length][0];lsfx.tick();
   if(k>=22){clearInterval(iv);done()}},90)}
-function spin(){if(spinning)return;if(!(KPOOL&&KPOOL.length)&&(ytOK||PL.ka.length))loadKara();spinning=true;
- const t=teams(),pool=t.concat([{n:'Tout le monde !',c:'#ffffff'}]);
- const who=Math.random()<.15?pool[pool.length-1]:t[Math.floor(Math.random()*t.length)];
- let what=nextKara();
- if(what){if(what.yt)mPre(what.yt,0)}
- else what=KARA[Math.floor(Math.random()*KARA.length)];
+function kPickSong(){let free=KSONGS.filter(x=>!(S.sung||[]).includes(x[0]));if(!free.length){S.sung=[];free=KSONGS}
+ const x=free[Math.floor(Math.random()*free.length)];(S.sung=S.sung||[]).push(x[0]);return{t:x[0],a:x[1]}}
+function kPickWhat(){const m=S.kwhat||'m';if(m==='s'||(m==='m'&&Math.random()<.5))return kPickSong();return{th:KARA[Math.floor(Math.random()*KARA.length)]}}
+function spin(){if(spinning)return;spinning=true;const pool=kPool();
+ /* chacun son tour : on ne retire pas quelqu'un qui a déjà chanté tant que tout le monde n'est pas passé */
+ const key=S.kmode==='p'?'kdoneP':'kdoneT';let free=pool.filter(x=>!(S[key]||[]).includes(x.n));if(!free.length){S[key]=[];free=pool}
+ const who=free[Math.floor(Math.random()*free.length)];(S[key]=S[key]||[]).push(who.n);
+ const what=kPickWhat();S.kq='';
  if(disp())chSend({k:'spin'});
  spinAnim(()=>{S.kw=who;S.kt=what;spinning=false;sfx.fanfare();render();fxAt('s-who',who.c,90)});
 }
@@ -659,7 +699,7 @@ document.addEventListener('change',async e=>{if(e.target.id!=='pick')return;cons
   if(parts.some(x=>/^karaok/i.test(x))){o.v=/\.(mp4|webm)$/i.test(f.name);o.lrc=lrc[rel(f).replace(/\.[^.]+$/,'')]||'';p.karaoke.push(o)}
   else{const th=parts.length>2?parts[parts.length-2]:'Mes musiques';(p.blindtest[th]=p.blindtest[th]||[]).push(o)}}
  loadPL(p);KPOOL=null;S.played={};S.sung=[];S.kt=null;render()});
-document.addEventListener('input',e=>{const m=/^nm-(\d)$/.exec(e.target.id||'');if(m){S.names[+m[1]]=e.target.value;save()}});
+document.addEventListener('input',e=>{if(e.target.id==='kpeople'){S.people=e.target.value;save();const b=document.getElementById('k-mode');if(b)b.textContent='Tirer parmi : les personnes ('+kPeople().length+')';return}if(e.target.id==='kq'){S.kq=e.target.value;save();return}const m=/^nm-(\d)$/.exec(e.target.id||'');if(m){S.names[+m[1]]=e.target.value;save()}});
 
 /* ---------- navigation à la télécommande ---------- */
 function nav(dir){
@@ -759,9 +799,9 @@ function start(d){
  if(!saved){try{saved=JSON.parse(localStorage.getItem('soireeReveillon')||'null')}catch(e){}}
  if(saved&&saved.scr)S=Object.assign(fresh(),saved);
  if(S.scr==='pl')S.scr='bt';if(S.scr==='sing')S.scr='ka';S.cur=null;S.rev=false;S.loading=false;
- if(S.kt&&typeof S.kt==='object'&&!S.kt.yt)S.kt=null;
+ if(S.kt&&typeof S.kt!=='object')S.kt=null;if(S.scr==='sing')S.scr='ka';
  if(S.scr==='bz')S.scr='bt';
- render();if(S.scr==='ka')loadKara();if(S.bzc)bzStart();
+ render();if(S.bzc)bzStart();
  if(CH)CH.onmessage=e=>{const m=e.data||{};
   if(m.k==='alive'){const was=disp();DISP=Date.now();if(!was){try{YTP&&YTP.mute()}catch(x){}render();chSync(true)}return}
   if(m.k==='ps'){lastPS=m.s;if(m.s===1)armStart(m.id);return}
