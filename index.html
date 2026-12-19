@@ -211,14 +211,15 @@ button.ghost{background:transparent;border-style:dashed;color:var(--dim)}
 
 /* ===== animations du blind test ===== */
 #ovl .ovbg{position:absolute;inset:0;background:rgba(6,5,4,.6);animation:fadeIn .3s both,ovOut .45s ease-in forwards;animation-delay:0s,var(--out)}#ovl .ovbg.deep{background:rgba(6,5,4,.94)}@keyframes fadeIn{from{opacity:0}}
+#ovl .ov,#ovl .ov *,#ovl .bub,#ovl .ov-cork,#ovl .ov-emo,.flyp{will-change:transform,opacity}
 #ovl{position:fixed;inset:0;pointer-events:none;z-index:60;display:grid;place-items:center;overflow:hidden}
 .ov{position:relative;display:flex;flex-direction:column;align-items:center;gap:.6vh;text-align:center;padding:3vh 5vw;border-radius:1.2rem;background:radial-gradient(closest-side,rgba(10,9,8,.92),rgba(10,9,8,.75) 70%,transparent);animation:ovOut .45s ease-in forwards;animation-delay:var(--out,2.4s)}
-.ov h1{margin:0;font:italic 700 clamp(48px,10vw,170px)/1 'Playfair Display',Georgia,serif;color:var(--c,#d6b25e);text-shadow:0 0 .4em color-mix(in srgb,var(--c,#d6b25e) 55%,transparent);animation:zoomIn .7s cubic-bezier(.2,1.6,.4,1) both}
+.ov h1{margin:0;font:italic 700 clamp(48px,10vw,170px)/1 'Playfair Display',Georgia,serif;color:var(--c,#d6b25e);text-shadow:0 .04em .12em rgba(0,0,0,.6);will-change:transform,opacity;animation:zoomIn .7s cubic-bezier(.2,1.6,.4,1) both}
 .ov .ov-team{margin:0;font:600 clamp(20px,3.2vw,52px) Montserrat,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#f3ead6;animation:fadeUp .5s .25s both}
 .ov .ov-ph{margin:0;font:italic 400 clamp(18px,2.6vw,42px) 'Playfair Display',serif;color:#e9dcc0;opacity:.9;animation:fadeUp .5s .45s both}
 .ov .ov-big{font-size:clamp(90px,16vw,260px);line-height:1;animation:drop .8s cubic-bezier(.3,1.7,.5,1) both}
 .ov-bad .ov-team{animation:deflate 1.6s .5s ease-in forwards}
-.ov-bad h1{color:#e8715f;text-shadow:0 0 .4em rgba(232,113,95,.5)}
+.ov-bad h1{color:#e8715f}
 .ov-cork{position:absolute;left:50%;bottom:-10vh;font-size:clamp(60px,9vw,150px);animation:cork 1.1s cubic-bezier(.2,.9,.3,1) forwards}
 .bub{position:absolute;bottom:-4vh;width:var(--s);height:var(--s);border-radius:50%;border:2px solid rgba(255,236,170,.75);background:rgba(255,236,170,.12);animation:bubble var(--d) ease-in forwards;animation-delay:var(--w)}
 .ov-emo{position:absolute;top:30%;left:-20vw;font-size:clamp(90px,14vw,240px);animation:cross 2.2s .3s ease-in-out forwards}
@@ -326,7 +327,7 @@ const TRACK_SEC=30,EXTRACT_START=40;
 const app=document.getElementById('app');
 const QS=new URLSearchParams(location.search),BZ=QS.get('buzz'),PUB=QS.get('ecran')==='1';
 /* liaison régie <-> écran projecteur (deux fenêtres du même navigateur) */
-const APPV=14,PID=Math.random().toString(36).slice(2,10)+Date.now().toString(36),LOADT=Date.now();
+const APPV=15,PID=Math.random().toString(36).slice(2,10)+Date.now().toString(36),LOADT=Date.now();
 /* canal versionné : une ancienne fenêtre projecteur restée ouverte n'entend plus rien */
 const CH=('BroadcastChannel' in window)?new BroadcastChannel('soiree-reveillon-ecran-v'+APPV):null;
 /* une seule régie et un seul écran projecteur : la page la plus récente gagne, l'ancienne s'arrête */
@@ -461,13 +462,13 @@ const PH_LATE=['Trop tard\u00a0!','Le temps, c\u2019est de l\u2019argent','Tic t
 const EMO_BAD=['🙈','🤡','💀','🫠','😵\u200d💫','🐌','🥴','🙉'];
 const pickR=a=>a[Math.floor(Math.random()*a.length)];
 let animQ=[],animOn=false;
-function anim(kind,d){d=d||{};if(!PUB&&disp())chSend({k:'anim',kind,d});animQ.push([kind,d]);if(!animOn)animNext()}
+function anim(kind,d){d=d||{};if(!PUB&&disp()){chSend({k:'anim',kind,d});return}animQ.push([kind,d]);if(!animOn)animNext()}
 function animNext(){const it=animQ.shift();const o=document.getElementById('ovl');if(!it||!o){animOn=false;if(o)o.innerHTML='';return}animOn=true;const dur=runAnim(it[0],it[1],o)||2500;setTimeout(animNext,dur)}
 function teamRect(i){const e=document.getElementById('tb-'+i);return e&&e.getBoundingClientRect()}
 function runAnim(k,d,o){const T=teams(),t=T[d.i]||{n:'',c:'#d6b25e'};let h='',dur=2900;
  if(k==='good'){h=`<div class="ov ov-good" style="--c:${t.c};--out:2.4s"><h1>Bonne réponse\u00a0!</h1><p class="ov-team">${esc(t.n)}</p><p class="ov-ph">${esc(d.ph||'')}</p></div><div class="ov-cork">🍾</div>`
-   +Array.from({length:22},()=>`<i class="bub" style="left:${Math.random()*100}%;--s:${8+Math.random()*26}px;--d:${2+Math.random()*1.6}s;--w:${.3+Math.random()*.8}s;--x:${(Math.random()-.5)*12}vw"></i>`).join('');
-   confetti(calm?40:180,[t.c,'#f2d27a','#ffffff',t.c]);
+   +Array.from({length:12},()=>`<i class="bub" style="left:${Math.random()*100}%;--s:${8+Math.random()*26}px;--d:${2+Math.random()*1.6}s;--w:${.3+Math.random()*.8}s;--x:${(Math.random()-.5)*12}vw"></i>`).join('');
+   confetti(calm?30:90,[t.c,'#f2d27a','#ffffff',t.c]);
    setTimeout(()=>{const r=teamRect(d.i);if(!r)return;const f=document.createElement('div');f.className='flyp';f.style.setProperty('--c',t.c);f.textContent='+'+(d.pts||1);document.body.appendChild(f);
     const x0=innerWidth/2,y0=innerHeight*.42,x1=r.left+r.width/2,y1=r.top+r.height/2;
     f.animate([{transform:`translate(${x0}px,${y0}px) translate(-50%,-50%) scale(1.6)`,opacity:1},{transform:`translate(${x1}px,${y1}px) translate(-50%,-50%) scale(.6)`,opacity:.9}],{duration:900,easing:'cubic-bezier(.5,0,.3,1)'}).onfinish=()=>{f.remove();const e=document.getElementById('tb-'+d.i);if(e){e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')}burst(x1,y1,t.c,40)}},700)}
@@ -478,7 +479,7 @@ function runAnim(k,d,o){const T=teams(),t=T[d.i]||{n:'',c:'#d6b25e'};let h='',du
  else if(k==='hard'){h=`<div class="ov" style="--c:#f2d27a;--out:1.6s"><div class="ov-big">★</div><h1>Morceau difficile</h1><p class="ov-team">2 points en jeu</p></div>`;dur=2100}
  else if(k==='podium'){const R=T.map((x,i)=>Object.assign({i},x)).sort((a,b)=>b.s-a.s),ord=[R[1],R[0],R[2]].filter(Boolean),hgt={0:'34vh',1:'24vh',2:'17vh'},med=['🥇','🥈','🥉'];
    h=`<div class="ov" style="--out:8.4s;background:radial-gradient(closest-side,rgba(10,9,8,.96),rgba(10,9,8,.85) 80%,transparent)"><h1>Podium</h1><div class="podium">${ord.map(x=>{const rk=R.indexOf(x);return`<div style="--c:${x.c};height:${hgt[rk]};--w:${[1.4,.3,2.2][rk]}s"><i>${med[rk]}</i><b>${x.s}</b><span>${esc(x.n)}</span></div>`}).join('')}</div></div>`;
-   dur=9000;setTimeout(()=>confetti(calm?60:260),1600)}
+   dur=9000;setTimeout(()=>confetti(calm?40:130),1600)}
  o.innerHTML=`<div class="ovbg${k==='podium'?' deep':''}" style="--out:${(dur-500)/1000}s"></div>`+h;return dur}
 
 /* ---------- feux d'artifice ---------- */
@@ -491,7 +492,7 @@ function burst(x,y,col,n){for(let i=0;i<(n||90);i++){const a=Math.random()*6.283
 function fxAt(id,c,n){if(disp())chSend({k:'fx',id,c,n});const e=document.getElementById(id);if(e){const r=e.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,c,n)}}
 function rnd(){burst(W*(.1+Math.random()*.8),H*(.08+Math.random()*.45),COLORS.concat('#ffffff')[Math.floor(Math.random()*5)])}
 function confetti(n,cols){const C=cols||['#d6b25e','#f2d27a','#ffffff','#c98a93','#8fb0c8'];for(let i=0;i<(n||160);i++)P.push({cf:1,x:Math.random()*W,y:-20-Math.random()*H*.5,vx:(Math.random()-.5)*1.5,vy:1.5+Math.random()*2.5,l:1,c:C[i%C.length],r:Math.random()*6,vr:(Math.random()-.5)*.3,w:6+Math.random()*6,h:10+Math.random()*8,ph:Math.random()*6})}
-function frame(){cx.clearRect(0,0,W,H);for(const p of P){if(p.cf){p.ph+=.05;p.x+=p.vx+Math.sin(p.ph)*1.2;p.y+=p.vy;p.r+=p.vr;if(p.y>H+30)p.l=0;else if(p.y>H*.75)p.l-=.02;cx.globalAlpha=Math.max(p.l,0);cx.save();cx.translate(p.x,p.y);cx.rotate(p.r);cx.scale(1,Math.cos(p.ph*1.7));cx.fillStyle=p.c;cx.fillRect(-p.w/2,-p.h/2,p.w,p.h);cx.restore();continue}p.x+=p.vx;p.y+=p.vy;p.vy+=.045;p.vx*=.985;p.vy*=.985;p.l-=.011;cx.globalAlpha=Math.max(p.l,0);cx.fillStyle=p.c;cx.fillRect(p.x,p.y,4,4)}cx.globalAlpha=1;P=P.filter(p=>p.l>0);requestAnimationFrame(frame)}
+let fxIdle=false;function frame(){if(!P.length){if(!fxIdle){cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,W,H);fxIdle=true}requestAnimationFrame(frame);return}fxIdle=false;cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,W,H);for(const p of P){if(p.cf){p.ph+=.05;p.x+=p.vx+Math.sin(p.ph)*1.2;p.y+=p.vy;p.r+=p.vr;if(p.y>H+30)p.l=0;else if(p.y>H*.75)p.l-=.02;cx.globalAlpha=Math.max(p.l,0);cx.setTransform(Math.cos(p.r),Math.sin(p.r),-Math.sin(p.r)*Math.cos(p.ph*1.7),Math.cos(p.r)*Math.cos(p.ph*1.7),p.x,p.y);cx.fillStyle=p.c;cx.fillRect(-p.w/2,-p.h/2,p.w,p.h);continue}cx.setTransform(1,0,0,1,0,0);p.x+=p.vx;p.y+=p.vy;p.vy+=.045;p.vx*=.985;p.vy*=.985;p.l-=.011;cx.globalAlpha=Math.max(p.l,0);cx.fillStyle=p.c;cx.fillRect(p.x,p.y,4,4)}cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;P=P.filter(p=>p.l>0);requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 
 /* ---------- minuit ---------- */
