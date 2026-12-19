@@ -280,7 +280,7 @@ const TRACK_SEC=30,EXTRACT_START=40;
 const app=document.getElementById('app');
 const QS=new URLSearchParams(location.search),BZ=QS.get('buzz'),PUB=QS.get('ecran')==='1';
 /* liaison régie <-> écran projecteur (deux fenêtres du même navigateur) */
-const APPV=12,PID=Math.random().toString(36).slice(2,10)+Date.now().toString(36),LOADT=Date.now();
+const APPV=13,PID=Math.random().toString(36).slice(2,10)+Date.now().toString(36),LOADT=Date.now();
 /* canal versionné : une ancienne fenêtre projecteur restée ouverte n'entend plus rien */
 const CH=('BroadcastChannel' in window)?new BroadcastChannel('soiree-reveillon-ecran-v'+APPV):null;
 /* une seule régie et un seul écran projecteur : la page la plus récente gagne, l'ancienne s'arrête */
@@ -353,14 +353,15 @@ const FILES={},URLS={};const qa=new Audio();qa.preload='auto';const rv=document.
 const furl=p=>URLS[p]||(FILES[p]?(URLS[p]=URL.createObjectURL(FILES[p])):LOCALMEDIA&&p?(URLS[p]='/media/'+p.split('/').map(encodeURIComponent).join('/')):'');
 function lPre(q,r){lCur=q;const a=furl(q),b=furl(r);if(a&&qa.dataset.p!==q){qa.dataset.p=q;qa.src=a;qa.load()}if(b&&rv.dataset.p!==r){rv.dataset.p=r;rv.src=b;rv.load()}}
 let lRevTok=0;
-function lOp(op,q,r){lRevTok++;qa.onended=null;if(op==='pre')return lPre(q,r);if(op==='play'){lPre(q,r);rv.pause();try{qa.currentTime=0}catch(e){}qa.play().catch(()=>{});return}
+function lOp(op,q,r){lRevTok++;qa.onended=null;if(op!=='rev'){rv.loop=false;rv.muted=false}if(op==='pre')return lPre(q,r);if(op==='play'){lPre(q,r);rv.pause();try{qa.currentTime=0}catch(e){}qa.play().catch(()=>{});return}
  if(op==='resume'){rv.pause();qa.play().catch(()=>{});return}if(op==='pause'){qa.pause();rv.pause();return}
  if(op==='rev'){lPre(q,r);const tok=lRevTok;rv.pause();
-  const playClip=()=>{if(tok!==lRevTok)return;try{rv.currentTime=0}catch(e){}rv.play().catch(()=>{})};
-  const still=()=>{try{rv.currentTime=Math.min(1.5,(rv.duration||3)*.4)}catch(e){}};
+  const playClip=()=>{if(tok!==lRevTok)return;rv.loop=false;rv.muted=false;try{rv.currentTime=0}catch(e){}rv.play().catch(()=>{})};
+  /* pendant que la musique continue, le clip réponse tourne tout de suite en boucle, sans le son */
+  const still=()=>{rv.loop=true;rv.muted=true;try{rv.currentTime=0}catch(e){}rv.play().catch(()=>{})};
   const rest=(qa.duration||0)-(qa.currentTime||0);
   /* l'extrait n'était pas fini : la réponse s'affiche (image du clip) et la musique reprend là où elle s'était arrêtée ; à la fin, le clip réponse se lance */
-  if(qa.currentTime>0&&rest>.6&&!qa.ended){if(rv.readyState>=1)still();else rv.addEventListener('loadedmetadata',still,{once:true});qa.onended=()=>{qa.onended=null;playClip()};qa.play().catch(()=>playClip())}
+  if(qa.currentTime>0&&rest>.6&&!qa.ended){still();qa.onended=()=>{qa.onended=null;playClip()};qa.play().catch(()=>playClip())}
   else{qa.pause();playClip()}}}
 qa.addEventListener('playing',()=>{if(PUB)chSend({k:'ps',id:lCur,s:1});else if(!disp())armStart(lCur)});
 let qaRetry='';qa.addEventListener('error',()=>{const src=qa.getAttribute('src'),id=lCur;if(!src||!id)return;
