@@ -30,7 +30,7 @@ var webFS embed.FS
 
 const mediaName = "Blind test soirée"
 
-const version = 13
+const version = 14
 
 // Seules les pages servies par ce programme peuvent se connecter (pas un autre site ouvert dans le navigateur).
 var upgrader = websocket.Upgrader{
