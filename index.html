@@ -94,6 +94,7 @@ body[data-yt=reveal] #ytbox{left:auto;right:4.5vw;top:16vh;width:44vw;height:24.
 body[data-yt=sing] #ytbox{left:4.5vw;right:4.5vw;top:10vh;bottom:16vh;width:auto;height:auto}
 .answer.half{max-width:44vw}.vidspace{flex:1}
 .ans{margin-left:auto;display:flex;flex-direction:column;align-items:center;gap:.35em;min-width:6em}.ans b{font:300 2.6em/1 'Playfair Display',serif;color:var(--c);font-variant-numeric:tabular-nums}.ans i{display:block;width:100%;height:3px;background:var(--c);transform-origin:left;border-radius:2px}.ans span{font-size:.7em;letter-spacing:.14em;text-transform:uppercase;opacity:.7}.ans.hot b{color:#e8715f;animation:pulse .5s ease-in-out infinite alternate}@keyframes pulse{to{transform:scale(1.12)}}
+.resets{justify-content:center;opacity:.85}.resets button{font-size:.8em}.resets small{opacity:.7}button.warn{border-color:#e8715f!important;color:#f0a090!important}
 .buzz{display:flex;align-items:center;gap:1.4vw;border-radius:.8em;padding:.6em 1.2em;background:var(--bg2);border-left:.5em solid var(--c)}
 .buzz .disp{font-size:clamp(34px,4.6vw,96px);color:var(--c)}
 .bzbar{display:flex;align-items:center;gap:.6em;flex-wrap:wrap;font-size:.8em;color:var(--dim)}
@@ -279,7 +280,7 @@ const TRACK_SEC=30,EXTRACT_START=40;
 const app=document.getElementById('app');
 const QS=new URLSearchParams(location.search),BZ=QS.get('buzz'),PUB=QS.get('ecran')==='1';
 /* liaison régie <-> écran projecteur (deux fenêtres du même navigateur) */
-const APPV=11,PID=Math.random().toString(36).slice(2,10)+Date.now().toString(36),LOADT=Date.now();
+const APPV=12,PID=Math.random().toString(36).slice(2,10)+Date.now().toString(36),LOADT=Date.now();
 /* canal versionné : une ancienne fenêtre projecteur restée ouverte n'entend plus rien */
 const CH=('BroadcastChannel' in window)?new BroadcastChannel('soiree-reveillon-ecran-v'+APPV):null;
 /* une seule régie et un seul écran projecteur : la page la plus récente gagne, l'ancienne s'arrête */
@@ -362,7 +363,10 @@ function lOp(op,q,r){lRevTok++;qa.onended=null;if(op==='pre')return lPre(q,r);if
   if(qa.currentTime>0&&rest>.6&&!qa.ended){if(rv.readyState>=1)still();else rv.addEventListener('loadedmetadata',still,{once:true});qa.onended=()=>{qa.onended=null;playClip()};qa.play().catch(()=>playClip())}
   else{qa.pause();playClip()}}}
 qa.addEventListener('playing',()=>{if(PUB)chSend({k:'ps',id:lCur,s:1});else if(!disp())armStart(lCur)});
-qa.addEventListener('error',()=>{if(qa.getAttribute('src')){if(PUB)chSend({k:'perr',id:lCur});else ytErr(lCur)}});
+let qaRetry='';qa.addEventListener('error',()=>{const src=qa.getAttribute('src'),id=lCur;if(!src||!id)return;
+ if(qaRetry!==id){qaRetry=id;setTimeout(()=>{if(lCur===id){try{qa.load()}catch(e){}}},400);return}
+ /* deuxième échec : on vérifie que le fichier manque vraiment (pas une simple coupure du programme) */
+ fetch(src,{method:'HEAD',cache:'no-store'}).then(r=>{if(r.status===404){if(PUB)chSend({k:'perr',id});else ytErr(id)}}).catch(()=>{})});
 function lSend(op,tr){if(!tr||!tr.q)return;if(disp()){const m={k:'lm',op,q:tr.q,r:tr.r};if(op==='pre')m.f={[tr.q]:FILES[tr.q],[tr.r]:FILES[tr.r]};chSend(m)}else lOp(op,tr.q,tr.r)}
 let tArm=0,armAt=0;
 function armStart(id){if(tState==='arm'&&S.cur&&key(S.cur)===id){tState='run';tEnd=Date.now()+tArm;lastS=-1;paintTimer();chSync();bzLast='';bzAll()}}
@@ -556,7 +560,8 @@ ${m?`<div class="themes">${L.map((t,i)=>thCard(t,i,0)).join('')}</div>`:''}
 ${loc.length?(pickMsg?`<p class="hint">${esc(pickMsg)}</p>`:''):'<p class="hint">📁 Pour tes extraits sans pub ni attente : lance le programme ou clique sur « Charger mon dossier » et choisis <b>Blind test soirée</b>.</p>'}
 </div>
 ${board()}
-<div class="row"><button id="go-home">Accueil</button><button id="go-rk">Classement</button><button id="go-bz">Buzzers sur téléphone 📱</button>${LOCALMEDIA?'':`<button id="pickbtn"${loc.length?'':' class="cta"'}>📁 Charger mon dossier</button>`}</div>`};
+<div class="row"><button id="go-home">Accueil</button><button id="go-rk">Classement</button><button id="go-bz">Buzzers sur téléphone 📱</button>${LOCALMEDIA?'':`<button id="pickbtn"${loc.length?'':' class="cta"'}>📁 Charger mon dossier</button>`}</div>
+<div class="row resets"><button id="rz-sc" class="ghost${S.cz==='sc'?' warn':''}">${S.cz==='sc'?'Confirmer : tous les points à 0':'↺ Points à zéro'}</button><button id="rz-th" class="ghost${S.cz==='th'?' warn':''}">${S.cz==='th'?'Confirmer : thèmes comme neufs':'↺ Thèmes à zéro'}${BAD.size?` <small>(${BAD.size} écarté${BAD.size>1?'s':''})</small>`:''}</button></div>`};
 
 scr.pl=()=>{const th=curTheme()||{n:S.thn,c:'#fff',kind:'m'},tr=S.cur,A=th.kind!=='m',Y=tr&&(tr.yt||tr.q);
  let mid;
@@ -640,7 +645,7 @@ function render(){
 function chSync(force){if(PUB||!CH)return;const m={k:'st',S:Object.assign({},S,{kt:S.kt&&S.kt.src?null:S.kt}),rt:{tState,tEnd,tLeft,tArm,ansEnd,bzWin,bzOut,bzOn,bzErr,cnt:teams().map((t,i)=>bzCount(i)),ytOK,ytMsg,kLoading,kn:KPOOL?KPOOL.length:0,testEnd,partyUntil,lt:Object.keys(PL.bt).map(n=>[n,PL.bt[n].length])}};
  const j=JSON.stringify(m);if(!force&&j===lastSync)return;lastSync=j;chSend(m)}
 function go(s){if(s==='bz'){if(S.scr!=='bz')S.bzBack=S.scr==='pl'?'pl':'bt';bzStart()}if(S.scr==='pl'&&s==='bz'){if(tState==='run'){tLeft=Math.max(0,tEnd-Date.now());tState='stop'}}
- if(s==='cd'&&S.scr!=='cd')S.back=S.scr;if(S.scr==='pl'||S.scr==='sing'||s==='cd')pauseAll();S.scr=s;S.confirm=false;if(s!=='pl')stopTimer();
+ if(s==='cd'&&S.scr!=='cd')S.back=S.scr;if(S.scr==='pl'||S.scr==='sing'||s==='cd')pauseAll();S.scr=s;S.confirm=false;S.cz='';if(s!=='pl')stopTimer();
  render();if(s==='sing')startSong()}
 
 /* ---------- chrono du blind test ---------- */
@@ -729,6 +734,8 @@ function act(id,btn){
   case 'rs':startSong();{const b=document.getElementById('pp');b&&(b.textContent='Pause')}return;
   case 'back':return go(S.back&&S.back!=='cd'?S.back:'home');
   case 'test':if(testEnd||partyUntil){testEnd=0;partyUntil=0}else{testEnd=Date.now()+13000}return render();
+  case 'rz-sc':if(S.cz!=='sc'){S.cz='sc';return render()}S.cz='';S.sc=[0,0,0,0];S.hist=[];sfx.go();return render();
+  case 'rz-th':if(S.cz!=='th'){S.cz='th';return render()}S.cz='';S.played={};S.done=[];S.thn='';BAD.clear();BANS=[];try{localStorage.removeItem('soireeBans')}catch(e){}sfx.go();return render();
   case 'reset':if(!S.confirm){S.confirm=true;return render()}S.sc=[0,0,0,0];S.hist=[];S.done=[];S.confirm=false;return render();
   case 'fs':try{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();p&&p.catch&&p.catch(()=>{})}catch(e){}return;
   case 'spin':return spin();
