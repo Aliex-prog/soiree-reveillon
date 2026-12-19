@@ -10,9 +10,11 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -27,9 +29,52 @@ var webFS embed.FS
 
 const mediaName = "Blind test soirée"
 
-const version = 7
+const version = 8
 
-var upgrader = websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }}
+// Seules les pages servies par ce programme peuvent se connecter (pas un autre site ouvert dans le navigateur).
+var upgrader = websocket.Upgrader{
+	CheckOrigin: func(r *http.Request) bool {
+		o := r.Header.Get("Origin")
+		if o == "" {
+			return true
+		}
+		u, err := url.Parse(o)
+		return err == nil && strings.EqualFold(u.Host, r.Host)
+	},
+	EnableCompression: false,
+}
+
+var codeRe = regexp.MustCompile(`^[a-z0-9]{4,16}$`)
+var phoneIDRe = regexp.MustCompile(`^[a-z0-9]{4,16}$`)
+
+const maxClients = 300
+
+// isLocal : la connexion vient de cet ordinateur.
+func isLocal(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// validPhoneMsg : un téléphone ne peut envoyer que hello / team / buzz, avec un identifiant simple.
+func validPhoneMsg(msg []byte) bool {
+	if len(msg) > 512 {
+		return false
+	}
+	var m struct {
+		ID   string          `json:"id"`
+		K    string          `json:"k"`
+		Team json.RawMessage `json:"team"`
+		B    string          `json:"b"`
+	}
+	if json.Unmarshal(msg, &m) != nil || !phoneIDRe.MatchString(m.ID) || len(m.B) > 16 {
+		return false
+	}
+	return m.K == "hello" || m.K == "team" || m.K == "buzz"
+}
 
 type client struct {
 	conn *websocket.Conn
@@ -87,18 +132,40 @@ func (h *hub) relay(from *client, msg []byte) {
 }
 
 func wsHandler(w http.ResponseWriter, r *http.Request) {
+	code := r.URL.Query().Get("code")
+	if !codeRe.MatchString(code) {
+		http.Error(w, "code invalide", http.StatusBadRequest)
+		return
+	}
+	// Seul cet ordinateur peut piloter la soirée ; tout appareil du wifi est un simple buzzer.
+	role := "phone"
+	if r.URL.Query().Get("role") == "host" && isLocal(r) {
+		role = "host"
+	}
+	h.mu.Lock()
+	n := len(h.clients)
+	h.mu.Unlock()
+	if n >= maxClients {
+		http.Error(w, "trop de connexions", http.StatusServiceUnavailable)
+		return
+	}
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return
 	}
-	role := r.URL.Query().Get("role")
-	if role != "host" {
-		role = "phone"
+	if tc, ok := conn.UnderlyingConn().(*net.TCPConn); ok {
+		tc.SetNoDelay(true)
 	}
-	c := &client{conn: conn, role: role, code: r.URL.Query().Get("code")}
+	c := &client{conn: conn, role: role, code: code}
 	h.add(c)
 	defer func() { h.remove(c); conn.Close() }()
-	conn.SetReadLimit(64 << 10)
+	if role == "host" {
+		conn.SetReadLimit(64 << 10)
+	} else {
+		conn.SetReadLimit(1024)
+	}
+	// Anti-abus : au plus ~20 messages par seconde et par téléphone.
+	tokens, lastFill := 20.0, time.Now()
 	conn.SetReadDeadline(time.Now().Add(30 * time.Second))
 	conn.SetPongHandler(func(string) error { conn.SetReadDeadline(time.Now().Add(30 * time.Second)); return nil })
 	stop := make(chan struct{})
@@ -147,6 +214,18 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 		if string(msg) == "ping" {
 			c.send([]byte("pong"))
 			continue
+		}
+		if c.role == "phone" {
+			now := time.Now()
+			tokens += now.Sub(lastFill).Seconds() * 20
+			if tokens > 20 {
+				tokens = 20
+			}
+			lastFill = now
+			if tokens < 1 || !validPhoneMsg(msg) {
+				continue
+			}
+			tokens--
 		}
 		h.relay(c, msg)
 	}
@@ -284,9 +363,9 @@ func main() {
 		json.NewEncoder(w).Encode(map[string]any{"v": version, "local": true, "ips": lanIPs(), "port": port, "media": media != ""})
 	})
 	if media != "" {
-		mux.Handle("/media/", http.StripPrefix("/media/", http.FileServer(http.Dir(media))))
+		mux.Handle("/media/", http.StripPrefix("/media/", http.FileServer(noDirFS{http.Dir(media)})))
 	}
-	static := http.FileServer(http.FS(sub))
+	static := http.FileServer(noDirFS{http.FS(sub)})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
 		static.ServeHTTP(w, r)
@@ -309,9 +388,39 @@ func main() {
 	fmt.Println("Laisse cette fenêtre ouverte pendant la soirée (tu peux la réduire).")
 	fmt.Println("Si Windows demande l'autorisation pour le pare-feu, coche « Réseaux privés » puis Autoriser.")
 	go openBrowser(fmt.Sprintf("http://localhost:%d/", port))
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	secure := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hd := w.Header()
+		hd.Set("X-Content-Type-Options", "nosniff")
+		hd.Set("X-Frame-Options", "SAMEORIGIN")
+		hd.Set("Referrer-Policy", "no-referrer")
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			http.Error(w, "méthode refusée", http.StatusMethodNotAllowed)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+	srv := &http.Server{Handler: secure, ReadHeaderTimeout: 10 * time.Second, MaxHeaderBytes: 32 << 10, IdleTimeout: 2 * time.Minute}
 	if err := srv.Serve(ln); err != nil {
 		fmt.Println("Erreur :", err)
 		fmt.Scanln()
 	}
+}
+
+// noDirFS : sert les fichiers mais refuse de lister le contenu des dossiers.
+type noDirFS struct{ fs http.FileSystem }
+
+func (n noDirFS) Open(name string) (http.File, error) {
+	f, err := n.fs.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	if st, err := f.Stat(); err == nil && st.IsDir() {
+		if idx, err := n.fs.Open(strings.TrimSuffix(name, "/") + "/index.html"); err == nil {
+			idx.Close()
+			return f, nil
+		}
+		f.Close()
+		return nil, os.ErrNotExist
+	}
+	return f, nil
 }
