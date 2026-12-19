@@ -93,6 +93,7 @@ body[data-lv=reveal] #rvbox{left:auto;right:4.5vw;top:16vh;width:44vw;height:24.
 body[data-yt=reveal] #ytbox{left:auto;right:4.5vw;top:16vh;width:44vw;height:24.75vw}
 body[data-yt=sing] #ytbox{left:4.5vw;right:4.5vw;top:10vh;bottom:16vh;width:auto;height:auto}
 .answer.half{max-width:44vw}.vidspace{flex:1}
+.ans{margin-left:auto;display:flex;flex-direction:column;align-items:center;gap:.35em;min-width:6em}.ans b{font:300 2.6em/1 'Playfair Display',serif;color:var(--c);font-variant-numeric:tabular-nums}.ans i{display:block;width:100%;height:3px;background:var(--c);transform-origin:left;border-radius:2px}.ans span{font-size:.7em;letter-spacing:.14em;text-transform:uppercase;opacity:.7}.ans.hot b{color:#e8715f;animation:pulse .5s ease-in-out infinite alternate}@keyframes pulse{to{transform:scale(1.12)}}
 .buzz{display:flex;align-items:center;gap:1.4vw;border-radius:.8em;padding:.6em 1.2em;background:var(--bg2);border-left:.5em solid var(--c)}
 .buzz .disp{font-size:clamp(34px,4.6vw,96px);color:var(--c)}
 .bzbar{display:flex;align-items:center;gap:.6em;flex-wrap:wrap;font-size:.8em;color:var(--dim)}
@@ -341,9 +342,16 @@ function mPause(){PRE='';if(disp())chSend({k:'m',op:'pause'});try{YTP&&YTP.pause
 const FILES={},URLS={};const qa=new Audio();qa.preload='auto';const rv=document.getElementById('rv');let lCur='';
 const furl=p=>URLS[p]||(FILES[p]?(URLS[p]=URL.createObjectURL(FILES[p])):LOCALMEDIA&&p?(URLS[p]='/media/'+p.split('/').map(encodeURIComponent).join('/')):'');
 function lPre(q,r){lCur=q;const a=furl(q),b=furl(r);if(a&&qa.dataset.p!==q){qa.dataset.p=q;qa.src=a;qa.load()}if(b&&rv.dataset.p!==r){rv.dataset.p=r;rv.src=b;rv.load()}}
-function lOp(op,q,r){if(op==='pre')return lPre(q,r);if(op==='play'){lPre(q,r);rv.pause();try{qa.currentTime=0}catch(e){}qa.play().catch(()=>{});return}
+let lRevTok=0;
+function lOp(op,q,r){lRevTok++;qa.onended=null;if(op==='pre')return lPre(q,r);if(op==='play'){lPre(q,r);rv.pause();try{qa.currentTime=0}catch(e){}qa.play().catch(()=>{});return}
  if(op==='resume'){rv.pause();qa.play().catch(()=>{});return}if(op==='pause'){qa.pause();rv.pause();return}
- if(op==='rev'){lPre(q,r);qa.pause();try{rv.currentTime=0}catch(e){}rv.play().catch(()=>{})}}
+ if(op==='rev'){lPre(q,r);const tok=lRevTok;rv.pause();
+  const playClip=()=>{if(tok!==lRevTok)return;try{rv.currentTime=0}catch(e){}rv.play().catch(()=>{})};
+  const still=()=>{try{rv.currentTime=Math.min(1.5,(rv.duration||3)*.4)}catch(e){}};
+  const rest=(qa.duration||0)-(qa.currentTime||0);
+  /* l'extrait n'était pas fini : la réponse s'affiche (image du clip) et la musique reprend là où elle s'était arrêtée ; à la fin, le clip réponse se lance */
+  if(qa.currentTime>0&&rest>.6&&!qa.ended){if(rv.readyState>=1)still();else rv.addEventListener('loadedmetadata',still,{once:true});qa.onended=()=>{qa.onended=null;playClip()};qa.play().catch(()=>playClip())}
+  else{qa.pause();playClip()}}}
 qa.addEventListener('playing',()=>{if(PUB)chSend({k:'ps',id:lCur,s:1});else if(!disp())armStart(lCur)});
 qa.addEventListener('error',()=>{if(qa.getAttribute('src')){if(PUB)chSend({k:'perr',id:lCur});else ytErr(lCur)}});
 function lSend(op,tr){if(!tr||!tr.q)return;if(disp()){const m={k:'lm',op,q:tr.q,r:tr.r};if(op==='pre')m.f={[tr.q]:FILES[tr.q],[tr.r]:FILES[tr.r]};chSend(m)}else lOp(op,tr.q,tr.r)}
@@ -455,6 +463,11 @@ function bzAll(){if(!MQ||!bzOn)return;const T=teams();
  const msg=JSON.stringify({teams:T.map(t=>({n:t.n,c:t.c,s:t.s})),st:T.map((t,i)=>bzState(i)),who:bzWin>=0?T[bzWin].n:'',lock:!!S.lock});
  if(msg===bzLast&&Date.now()-bzPub<1500)return;bzLast=msg;bzPub=Date.now();MQ.pub(TOPIC+bzCode()+'/down',Object.assign(JSON.parse(msg),{q:Date.now()}),{retain:true,qos:0})}
 let bzPub=0;setInterval(()=>{if(!PUB&&!BZ)bzAll()},1500);
+let ansLast=-1;setInterval(()=>{if(BZ)return;const on=bzWin>=0&&!S.rev&&ansEnd>0&&S.scr==='pl';if(!on){ansLast=-1;return}
+ const left=Math.max(0,ansEnd-Date.now()),sec=Math.ceil(left/1000),e=document.getElementById('ans');
+ if(e){document.getElementById('ans-s').textContent=sec;document.getElementById('ans-bar').style.transform='scaleX('+(left/(ANS_SEC*1000))+')';e.classList.toggle('hot',sec<=3)}
+ if(sec!==ansLast){if(sec<=3&&sec>0&&ansLast!==-1)lsfx.tick();ansLast=sec}
+ if(!PUB&&left<=0){ansEnd=0;act('bz-no');bzAll()}},100);
 function bzData(d){if(!d||typeof d.id!=='string'||!/^[a-z0-9]{4,16}$/.test(d.id)||!['hello','team','buzz'].includes(d.k))return;
  if(!PH[d.id]){const ks=Object.keys(PH);if(ks.length>=200){ks.sort((a,b)=>PH[a].t-PH[b].t);delete PH[ks[0]]}PH[d.id]={team:-1}}const p=PH[d.id];p.t=Date.now();
  let t=+d.team;if(S.lock&&p.team>=0)t=p.team;/* équipes verrouillées : un téléphone garde son équipe */
@@ -463,8 +476,8 @@ function bzData(d){if(!d||typeof d.id!=='string'||!/^[a-z0-9]{4,16}$/.test(d.id)
  if(d.k==='buzz'&&t>=0&&t<S.nt&&d.b!==p.b){p.b=d.b;p.team=t;buzz(t)}else if(d.k==='buzz'){bzLast='';bzAll()}
  bzRefresh()}
 function bzRefresh(){const sg=teams().map((t,i)=>bzCount(i)).join();if(sg!==bzSig){bzSig=sg;if(S.scr==='bz'||S.scr==='pl')render()}}
-function buzz(i){if(PUB||!bzOpenNow()||bzOut.includes(i)||i>=S.nt)return;bzWin=i;tLeft=Math.max(0,tEnd-Date.now());tState='stop';pauseAll();sfx.buzzer();bzLast='';render();fxAt('bzw',COLORS[i],70)}
-let bzGood=-1;function bzReset(){bzWin=-1;bzGood=-1;bzOut=[];bzAll()}
+function buzz(i){if(PUB||!bzOpenNow()||bzOut.includes(i)||i>=S.nt)return;bzWin=i;ansEnd=Date.now()+ANS_SEC*1000;tLeft=Math.max(0,tEnd-Date.now());tState='stop';pauseAll();sfx.buzzer();bzLast='';render();fxAt('bzw',COLORS[i],70)}
+let bzGood=-1,ansEnd=0;const ANS_SEC=10;function bzReset(){bzWin=-1;bzGood=-1;bzOut=[];bzAll()}
 const bzCount=i=>PUB?((RT.cnt||[])[i]||0):Object.values(PH).filter(p=>p.team===i&&Date.now()-p.t<20000).length;
 const bzAny=()=>teams().some((t,i)=>bzCount(i));
 function bzBar(){if(!bzAny())return'';return`<div class="bzbar">Buzzers connectés :${teams().map((t,i)=>`<span class="${bzCount(i)?'':'off'}" style="--c:${t.c}"><i></i> ${esc(t.n)}${bzCount(i)>1?' ×'+bzCount(i):''}</span>`).join('')}</div>`}
@@ -542,7 +555,7 @@ scr.pl=()=>{const th=curTheme()||{n:S.thn,c:'#fff',kind:'m'},tr=S.cur,A=th.kind!
  else if(tr&&S.rev&&tr.q&&(PUB||!disp()))mid=`<p class="rvtop">Morceau ${S.track}${tr.x2?' · difficile, 2 points':''}</p><div class="vidspace"></div>`;
  else if(tr&&S.rev)mid=`<div class="answer${Y?' half':''}"><p>Morceau ${S.track}${tr.x2?' (difficile, 2 points)':''} : c'était…</p><div class="disp">${esc(tr.t||'…')}</div><p>${esc(tr.a)}</p></div>`;
  else mid=`<div class="clock"><div class="ring" id="ring" style="--p:100"><b id="sec">${tSec()}</b></div><div><h2>Morceau ${S.track}</h2>${tr&&tr.x2?'<p class="x2">★ Morceau difficile : 2 points</p>':''}<p class="state" id="st"></p></div></div>`;
- if(bzWin>=0&&!S.rev&&!S.loading){const w=teams()[bzWin];mid+=`<div class="buzz" id="bzw" style="--c:${w.c}"><svg viewBox="0 0 48 48" width="70" height="70"><path d="M24 6c-8 0-13 6-13 14v9l-4 6h34l-4-6v-9c0-8-5-14-13-14z" fill="${w.c}"/><circle cx="24" cy="40" r="4" fill="${w.c}"/></svg><div><p>Premier à buzzer</p><div class="disp">${esc(w.n)}</div></div></div>`}
+ if(bzWin>=0&&!S.rev&&!S.loading){const w=teams()[bzWin];mid+=`<div class="buzz" id="bzw" style="--c:${w.c}"><svg viewBox="0 0 48 48" width="70" height="70"><path d="M24 6c-8 0-13 6-13 14v9l-4 6h34l-4-6v-9c0-8-5-14-13-14z" fill="${w.c}"/><circle cx="24" cy="40" r="4" fill="${w.c}"/></svg><div><p>Premier à buzzer</p><div class="disp">${esc(w.n)}</div></div><div class="ans" id="ans"><b id="ans-s">${ANS_SEC}</b><i id="ans-bar"></i><span>pour répondre</span></div></div>`}
  if(disp()&&tr&&!S.rev)mid+=`<div class="regie">🎧 Réponse (visible seulement sur ton écran) : <b>${esc(tr.t||'chargement…')}</b>${tr.a?' · '+esc(tr.a):''}</div>`;
  const bzBtns=bzWin>=0&&!S.rev?'<button class="cta" id="bz-ok">Bonne réponse (+'+(tr&&tr.x2?2:1)+')</button><button id="bz-no">Mauvaise réponse</button>':'';
  return`${top(`<span>Blind test · <b style="color:${th.c}">${esc(th.n)}</b></span>`)}
@@ -614,7 +627,7 @@ function render(){
  if(S.scr==='cd')paintCd();
  save();bzAll();chSync();
 }
-function chSync(force){if(PUB||!CH)return;const m={k:'st',S:Object.assign({},S,{kt:S.kt&&S.kt.src?null:S.kt}),rt:{tState,tEnd,tLeft,tArm,bzWin,bzOut,bzOn,bzErr,cnt:teams().map((t,i)=>bzCount(i)),ytOK,ytMsg,kLoading,kn:KPOOL?KPOOL.length:0,testEnd,partyUntil,lt:Object.keys(PL.bt).map(n=>[n,PL.bt[n].length])}};
+function chSync(force){if(PUB||!CH)return;const m={k:'st',S:Object.assign({},S,{kt:S.kt&&S.kt.src?null:S.kt}),rt:{tState,tEnd,tLeft,tArm,ansEnd,bzWin,bzOut,bzOn,bzErr,cnt:teams().map((t,i)=>bzCount(i)),ytOK,ytMsg,kLoading,kn:KPOOL?KPOOL.length:0,testEnd,partyUntil,lt:Object.keys(PL.bt).map(n=>[n,PL.bt[n].length])}};
  const j=JSON.stringify(m);if(!force&&j===lastSync)return;lastSync=j;chSend(m)}
 function go(s){if(s==='bz'){if(S.scr!=='bz')S.bzBack=S.scr==='pl'?'pl':'bt';bzStart()}if(S.scr==='pl'&&s==='bz'){if(tState==='run'){tLeft=Math.max(0,tEnd-Date.now());tState='stop'}}
  if(s==='cd'&&S.scr!=='cd')S.back=S.scr;if(S.scr==='pl'||S.scr==='sing'||s==='cd')pauseAll();S.scr=s;S.confirm=false;if(s!=='pl')stopTimer();
@@ -786,7 +799,7 @@ function pubStart(){document.body.classList.add('pub');document.title='Écran pr
  let shownJ='';
  if(CH)CH.onmessage=e=>{const m=e.data||{};
   if(m.k==='st'){const prevScr=S.scr;S=Object.assign(fresh(),m.S);RT=m.rt||{};
-   ({tState,tEnd,tLeft,tArm,bzWin,bzOut,bzOn,bzErr,ytOK,ytMsg,kLoading,testEnd,partyUntil}=Object.assign({tState:'idle',tEnd:0,tLeft:0,tArm:0,bzWin:-1,bzOut:[],bzOn:false,bzErr:'',ytOK:false,ytMsg:'',kLoading:false,testEnd:0,partyUntil:0},RT));
+   ({tState,tEnd,tLeft,tArm,ansEnd,bzWin,bzOut,bzOn,bzErr,ytOK,ytMsg,kLoading,testEnd,partyUntil}=Object.assign({tState:'idle',tEnd:0,tLeft:0,tArm:0,ansEnd:0,bzWin:-1,bzOut:[],bzOn:false,bzErr:'',ytOK:false,ytMsg:'',kLoading:false,testEnd:0,partyUntil:0},RT));
    KPOOL=RT.kn?new Array(RT.kn).fill({}):null;
    const j=JSON.stringify([m.S,RT.bzWin,RT.bzOut,RT.bzOn,RT.cnt,RT.ytMsg,RT.ytOK,RT.tState==='arm',RT.tState==='idle',RT.lt]);if(j!==shownJ||prevScr!==S.scr){shownJ=j;if(!spinning)render()}else if(S.scr==='pl')paintTimer();return}
   if(m.k==='m'){if(m.op==='pre')pPreload(m.id,m.st);else if(m.op==='play')pPlay(m.id,m.st);else if(m.op==='resume')pResume();else if(m.op==='pause'){PRE='';try{YTP&&YTP.pauseVideo()}catch(x){}}return}
