@@ -176,6 +176,34 @@ button.cta:hover{background:#e2c37a}
 body[data-lv=reveal] #rvbox{left:50%;right:auto;top:14vh;transform:translateX(-50%);height:min(45vh,46vw);width:auto;aspect-ratio:16/9}
 body.pub[data-lv=reveal] #rvbox{top:15vh;height:min(64vh,56vw)}
 .rvtop{position:fixed;top:9.5vh;left:0;right:0;text-align:center;color:var(--dim);letter-spacing:.2em;text-transform:uppercase;font-size:.8em}
+
+/* ===== fluidité + cartes de thèmes ===== */
+@property --p{syntax:'<number>';inherits:false;initial-value:100}
+.ring{transition:--p .35s linear}
+#app.enter{animation:enter .38s cubic-bezier(.2,.7,.2,1)}
+@keyframes enter{from{opacity:0;transform:translateY(1.2vh)}to{opacity:1;transform:none}}
+#rvbox,#ytbox{transition:opacity .4s}
+body:not([data-lv=reveal]) #rvbox{opacity:0}
+.sec{font-size:clamp(24px,2.6vw,52px);text-align:center;margin-bottom:1vh}
+.sec.small{font-size:clamp(18px,1.6vw,32px);color:var(--dim);margin-top:1vh}.sec span{font-size:.6em;font-style:normal;font-family:Montserrat,sans-serif}
+.themes.big{grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:1.4vw}
+.grow{min-height:0;overflow-y:auto;overflow-x:hidden;padding:.4em .3em}
+.themes:not(.big) .thc{padding:.7em .9em}
+.thc{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:.35em;padding:1em 1.1em 1.2em;text-align:left;border:1px solid var(--line)!important;border-top:2px solid var(--c)!important;border-left:1px solid var(--line)!important;border-radius:.45em;background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(255,255,255,.01));font-style:normal!important;font-family:Montserrat,sans-serif!important;transition:transform .18s,border-color .18s,background .18s,box-shadow .18s}
+.thc:hover,.thc:focus{transform:translateY(-.25em);box-shadow:0 1em 2em rgba(0,0,0,.45),0 0 0 1px var(--c)}
+.thc b{font:italic 600 1.15em "Playfair Display",serif;color:var(--ink)}
+.thc.big{padding:1.5em 1.4em 1.6em;min-height:9.5em;justify-content:flex-end}
+.thc.big b{font-size:1.35em;padding-right:1.6em}
+.thi{font-size:1.5em;line-height:1;filter:saturate(.6)}
+.thc.big .thi{position:absolute;top:.7em;right:.8em;font-size:2em;opacity:.8}
+.thm{font-size:.78em;color:var(--dim);letter-spacing:.04em}
+.thp{display:block;width:100%;height:3px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:.3em}
+.thp i{display:block;height:100%;background:var(--c);transition:width .6s}
+.thc.done{opacity:.75}.thc.done b::after{content:" ✓";color:var(--c)}
+button.ghost{background:transparent;border-style:dashed;color:var(--dim)}
+.slot,.team,.tile,.buzz{transition:border-color .2s,background .2s,transform .2s}
+.team .disp{transition:transform .25s}
+.answer,.clock,.buzz,.regie{animation:enter .35s cubic-bezier(.2,.7,.2,1)}
 </style>
 </head>
 <body>
@@ -369,7 +397,7 @@ function chip(){if(party())return'Bonne année '+yearNext()+' !';const r=rem(),s
 
 /* ---------- thèmes ---------- */
 function thList(){const out=[];const lt=PUB&&RT&&RT.lt?RT.lt:Object.keys(PL.bt).map(n=>[n,PL.bt[n].length]);lt.forEach(([n,c],i)=>out.push({n,c:THEMES[i%THEMES.length][1],kind:'f',cnt:c}));
- if(ytOK)YT_THEMES.forEach(t=>out.push(Object.assign({kind:'y'},t)));
+ if(ytOK&&(S.ytOn||!lt.length))YT_THEMES.forEach(t=>out.push(Object.assign({kind:'y'},t)));
  if(!out.length)THEMES.forEach(([n,c])=>out.push({n,c,kind:'m'}));return out}
 const curTheme=()=>thList().find(t=>t.n===S.thn);
 async function pickTrack(){const th=curTheme();S.rev=false;S.cur=null;loadedKey='';if(!th||th.kind==='m')return;
@@ -481,12 +509,22 @@ scr.cd=()=>`<div class="top"><span>Compte à rebours</span><span id="clock"></sp
 <div class="cd"><p class="kick" id="cdk"></p><div class="big" id="cdt"></div></div>
 <div class="row" style="justify-content:center"><button id="back">Retour</button><button id="test">${testEnd||partyUntil?'Arrêter le test':'Tester l\u2019effet de minuit'}</button></div>`;
 
-scr.bt=()=>{const L=thList(),m=L[0]&&L[0].kind==='m';return`${top('<b>Blind test : choisissez un thème</b>')}
-<div class="grow"><div class="themes">${L.map((t,i)=>`<button id="th-${i}" style="--c:${t.c}" class="${S.done.includes(t.n)?'done':''}">${esc(t.n)}${t.cnt?' ('+t.cnt+')':''}${S.done.includes(t.n)?' ✓':''}</button>`).join('')}</div>
-${Object.keys(PL.bt).length?(pickMsg?`<p class="hint">${esc(pickMsg)}</p>`:''):'<p class="hint">📁 Pour tes extraits sans pub ni attente : clique sur « Charger mon dossier » et choisis le dossier <b>Blind test soirée</b> dans Téléchargements.</p>'}
-${m?'<p class="hint">Musique non intégrée ici : ouvrez la page depuis son adresse internet pour les thèmes YouTube, ou lancez la musique depuis un téléphone.</p>':''}</div>
+const thIcon=n=>/disney/i.test(n)?'✨':/anim/i.test(n)?'🎈':/film|série/i.test(n)?'🎬':/chanson|fran/i.test(n)?'🎙️':'🎵';
+function thCard(t,i,big){const tot=t.cnt||0,pl=(S.played[t.n]||[]).length,pc=tot?Math.min(100,Math.round(pl/tot*100)):0,done=S.done.includes(t.n);
+ return`<button id="th-${i}" class="thc${big?' big':''}${done?' done':''}" style="--c:${t.c}"><span class="thi">${thIcon(t.n)}</span><b>${esc(t.n)}</b>
+ <span class="thm">${tot?tot+' extraits'+(pl?' · '+pl+' joués':''):t.kind==='y'?'Playlist YouTube':''}</span>${tot?`<i class="thp"><i style="width:${pc}%"></i></i>`:''}</button>`}
+scr.bt=()=>{const L=thList(),loc=L.filter(t=>t.kind==='f'),yt=L.filter(t=>t.kind==='y'),m=L[0]&&L[0].kind==='m';
+ const idx=t=>L.indexOf(t);
+ return`${top('<b>Blind test</b>')}
+<div class="grow">
+${loc.length?`<h2 class="sec">Choisissez un thème</h2><div class="themes big">${loc.map(t=>thCard(t,idx(t),1)).join('')}</div>`:''}
+${loc.length&&ytOK?`<div class="row" style="justify-content:center"><button id="yt-toggle" class="ghost">${S.ytOn?'Masquer le bonus en ligne':'＋ Bonus en ligne (thèmes YouTube)'}</button></div>`:''}
+${yt.length?`${loc.length?'<h2 class="sec small">Bonus en ligne · YouTube <span>(peut contenir des pubs)</span></h2>':'<h2 class="sec">Thèmes en ligne · YouTube</h2>'}<div class="themes">${yt.map(t=>thCard(t,idx(t),0)).join('')}</div>`:''}
+${m?`<div class="themes">${L.map((t,i)=>thCard(t,i,0)).join('')}</div>`:''}
+${loc.length?(pickMsg?`<p class="hint">${esc(pickMsg)}</p>`:''):'<p class="hint">📁 Pour tes extraits sans pub ni attente : lance le programme ou clique sur « Charger mon dossier » et choisis <b>Blind test soirée</b>.</p>'}
+</div>
 ${board()}
-<div class="row"><button id="go-home">Accueil</button><button id="go-rk">Classement</button><button id="go-bz">Buzzers sur téléphone 📱</button><button id="pickbtn"${Object.keys(PL.bt).length?'':' class="cta"'}>📁 Charger mon dossier</button></div>`};
+<div class="row"><button id="go-home">Accueil</button><button id="go-rk">Classement</button><button id="go-bz">Buzzers sur téléphone 📱</button>${LOCALMEDIA?'':`<button id="pickbtn"${loc.length?'':' class="cta"'}>📁 Charger mon dossier</button>`}</div>`};
 
 scr.pl=()=>{const th=curTheme()||{n:S.thn,c:'#fff',kind:'m'},tr=S.cur,A=th.kind!=='m',Y=tr&&(tr.yt||tr.q);
  let mid;
@@ -556,7 +594,8 @@ function board(){return`<div class="board" style="--n:${S.nt}">${teams().map((t,
 let shown='';
 function render(){
  const same=shown===S.scr,fid=document.activeElement&&document.activeElement.id;
- app.innerHTML=scr[S.scr]();shown=S.scr;
+ const nw=shown!==S.scr;app.innerHTML=scr[S.scr]();shown=S.scr;
+ if(nw&&!calm){app.classList.remove('enter');void app.offsetWidth;app.classList.add('enter')}
  document.body.dataset.lv=!disp()&&S.scr==='pl'&&S.cur&&S.cur.q&&S.rev?'reveal':'off';
  document.body.dataset.yt=disp()?'off':S.scr==='pl'&&S.cur&&S.cur.yt?(S.rev?'reveal':'hide'):S.scr==='sing'&&kSong()&&kSong().yt?'sing':'off';
  const pref={home:'go-bt',bt:'th-0',bz:'bz-back',pl:bzWin>=0&&!S.rev?'bz-ok':S.rev?'next':'run',rk:'go-bt',ka:S.kt&&!S.kt.th?'k-yt':'spin',cd:'back',tm:'go-home',sing:'pp'}[S.scr];
@@ -660,6 +699,7 @@ function act(id,btn){
   case 'reset':if(!S.confirm){S.confirm=true;return render()}S.sc=[0,0,0,0];S.hist=[];S.done=[];S.confirm=false;return render();
   case 'fs':try{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();p&&p.catch&&p.catch(()=>{})}catch(e){}return;
   case 'spin':return spin();
+  case 'yt-toggle':S.ytOn=!S.ytOn;return render();
   case 'k-mode':S.kmode=S.kmode==='p'?'t':'p';return render();
   case 'k-what':S.kwhat={m:'s',s:'t',t:'m'}[S.kwhat||'m'];return render();
   case 'k-other':if(S.kt&&!S.kt.th){S.kt=kPickSong();render()}return;

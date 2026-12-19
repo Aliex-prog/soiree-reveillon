@@ -27,7 +27,7 @@ var webFS embed.FS
 
 const mediaName = "Blind test soirée"
 
-const version = 5
+const version = 6
 
 var upgrader = websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }}
 
