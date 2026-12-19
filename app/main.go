@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -29,7 +30,7 @@ var webFS embed.FS
 
 const mediaName = "Blind test soirée"
 
-const version = 10
+const version = 11
 
 // Seules les pages servies par ce programme peuvent se connecter (pas un autre site ouvert dans le navigateur).
 var upgrader = websocket.Upgrader{
@@ -46,6 +47,7 @@ var upgrader = websocket.Upgrader{
 
 var codeRe = regexp.MustCompile(`^[a-z0-9]{4,16}$`)
 var phoneIDRe = regexp.MustCompile(`^[a-z0-9]{4,16}$`)
+var pidRe = regexp.MustCompile(`^[a-z0-9]{6,32}$`)
 
 const maxClients = 300
 
@@ -80,6 +82,7 @@ type client struct {
 	conn *websocket.Conn
 	role string
 	code string
+	pid  string
 	mu   sync.Mutex
 }
 
@@ -94,9 +97,36 @@ type hub struct {
 	mu      sync.Mutex
 	clients map[*client]bool
 	last    map[string][]byte // dernier état envoyé par l'ordinateur, par code
+	hostPid map[string]string // régie active (la plus récente), par code
+	oldPids map[string]bool   // régies remplacées : elles ne peuvent plus se reconnecter
 }
 
-var h = &hub{clients: map[*client]bool{}, last: map[string][]byte{}}
+var h = &hub{clients: map[*client]bool{}, last: map[string][]byte{}, hostPid: map[string]string{}, oldPids: map[string]bool{}}
+
+// claimHost : la régie la plus récente devient la seule active ; les anciennes sont prévenues et coupées.
+func (h *hub) claimHost(c *client) bool {
+	h.mu.Lock()
+	if h.oldPids[c.pid] {
+		h.mu.Unlock()
+		return false
+	}
+	var kick []*client
+	if cur := h.hostPid[c.code]; cur != "" && cur != c.pid {
+		h.oldPids[cur] = true
+		for o := range h.clients {
+			if o.role == "host" && o.code == c.code && o.pid == cur {
+				kick = append(kick, o)
+			}
+		}
+	}
+	h.hostPid[c.code] = c.pid
+	h.mu.Unlock()
+	for _, o := range kick {
+		o.send([]byte(`{"k":"replaced"}`))
+		o.conn.Close()
+	}
+	return true
+}
 
 func (h *hub) add(c *client) {
 	h.mu.Lock()
@@ -117,6 +147,10 @@ func (h *hub) remove(c *client) {
 func (h *hub) relay(from *client, msg []byte) {
 	h.mu.Lock()
 	if from.role == "host" {
+		if h.hostPid[from.code] != from.pid {
+			h.mu.Unlock()
+			return
+		}
 		h.last[from.code] = msg
 	}
 	var to []*client
@@ -139,7 +173,14 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	// Seul cet ordinateur peut piloter la soirée ; tout appareil du wifi est un simple buzzer.
 	role := "phone"
-	if r.URL.Query().Get("role") == "host" && isLocal(r) {
+	pid := r.URL.Query().Get("pid")
+	if r.URL.Query().Get("role") == "host" {
+		// Seules les pages à jour (avec leur identifiant) peuvent piloter : une vieille page restée ouverte est refusée.
+		v, _ := strconv.Atoi(r.URL.Query().Get("v"))
+		if !isLocal(r) || v < version || !pidRe.MatchString(pid) {
+			http.Error(w, "page périmée : recharge-la", http.StatusConflict)
+			return
+		}
 		role = "host"
 	}
 	h.mu.Lock()
@@ -156,7 +197,12 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 	if tc, ok := conn.UnderlyingConn().(*net.TCPConn); ok {
 		tc.SetNoDelay(true)
 	}
-	c := &client{conn: conn, role: role, code: code}
+	c := &client{conn: conn, role: role, code: code, pid: pid}
+	if role == "host" && !h.claimHost(c) {
+		c.send([]byte(`{"k":"replaced"}`))
+		conn.Close()
+		return
+	}
 	h.add(c)
 	defer func() { h.remove(c); conn.Close() }()
 	if role == "host" {

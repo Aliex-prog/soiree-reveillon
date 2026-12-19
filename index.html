@@ -279,7 +279,16 @@ const TRACK_SEC=30,EXTRACT_START=40;
 const app=document.getElementById('app');
 const QS=new URLSearchParams(location.search),BZ=QS.get('buzz'),PUB=QS.get('ecran')==='1';
 /* liaison régie <-> écran projecteur (deux fenêtres du même navigateur) */
-const CH=('BroadcastChannel' in window)?new BroadcastChannel('soiree-reveillon-ecran'):null;
+const APPV=11,PID=Math.random().toString(36).slice(2,10)+Date.now().toString(36),LOADT=Date.now();
+/* canal versionné : une ancienne fenêtre projecteur restée ouverte n'entend plus rien */
+const CH=('BroadcastChannel' in window)?new BroadcastChannel('soiree-reveillon-ecran-v'+APPV):null;
+/* une seule régie et un seul écran projecteur : la page la plus récente gagne, l'ancienne s'arrête */
+function retire(){try{document.querySelectorAll('audio,video').forEach(m=>{try{m.pause()}catch(e){}})}catch(e){}location.replace('/remplacee.html')}
+if(!BZ&&'BroadcastChannel' in window){const PG=new BroadcastChannel('soiree-reveillon-pages'),role=PUB?'ecran':'regie';
+ const hi=()=>PG.postMessage({k:'who',role,pid:PID,t:LOADT,v:APPV});
+ PG.onmessage=e=>{const m=e.data||{};if(m.k!=='who'||m.role!==role||m.pid===PID)return;
+  if(m.t>LOADT||(m.t===LOADT&&m.pid>PID))retire();else hi()};
+ hi();setInterval(hi,3000)}
 let DISP=0,RT={},lastSync='';
 const disp=()=>!PUB&&Date.now()-DISP<6000;
 const chSend=m=>{try{CH&&CH.postMessage(m)}catch(e){}};
@@ -435,10 +444,10 @@ const TOPIC='soiree-reveillon-31/';
 const rid=()=>(Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)).slice(0,8);
 /* relais : connexion simultanée à tous les serveurs ; chaque message porte un identifiant, les doublons sont ignorés */
 function wsRelay(role,code,onMsg,onState){let ws=null,ok=false,tm=0,last=0;
- const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?role='+role+'&code='+encodeURIComponent(code);
+ const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?role='+role+'&code='+encodeURIComponent(code)+(role==='host'?'&v='+APPV+'&pid='+PID:'');
  function open(){clearTimeout(tm);if(ws&&ws.readyState<2)return;try{ws=new WebSocket(url)}catch(e){return later()}const me=ws;
   ws.onopen=()=>{if(ws!==me)return;ok=true;last=Date.now();onState()};
-  ws.onmessage=e=>{last=Date.now();if(e.data==='pong')return;let d;try{d=JSON.parse(e.data)}catch(x){return}onMsg(d)};
+  ws.onmessage=e=>{last=Date.now();if(e.data==='pong')return;let d;try{d=JSON.parse(e.data)}catch(x){return}if(d&&d.k==='replaced'&&role==='host')return retire();onMsg(d)};
   ws.onclose=()=>{if(ws!==me)return;ok=false;onState();later()};ws.onerror=()=>{try{me.close()}catch(x){}}}
  const later=()=>{clearTimeout(tm);tm=setTimeout(open,700)};
  setInterval(()=>{if(ok){try{ws.send('ping')}catch(e){}if(Date.now()-last>7000){ok=false;try{ws.close()}catch(e){}ws=null;onState();open()}}},2000);
