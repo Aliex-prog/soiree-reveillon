@@ -374,10 +374,11 @@ const SFX={
  low:()=>tone(660,0,.25,'square',.09),
  ding:()=>{tone(1175,0,.18,'square',.12);tone(1568,.12,.5,'square',.12)},
  buzz:()=>{if(!ac)return;const t=ac.currentTime;[[294,0],[277,.28],[262,.56],[247,.84]].forEach(([f,d],i)=>{const o=ac.createOscillator(),g=ac.createGain(),lp=ac.createBiquadFilter();o.type='sawtooth';o.frequency.setValueAtTime(f,t+d);lp.type='lowpass';lp.frequency.setValueAtTime(500,t+d);lp.frequency.linearRampToValueAtTime(1400,t+d+.12);lp.frequency.linearRampToValueAtTime(500,t+d+.26);const len=i===3?.7:.26;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.16,t+d+.02);g.gain.setValueAtTime(.16,t+d+len-.05);g.gain.exponentialRampToValueAtTime(.0001,t+d+len);if(i===3){const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=6;lg.gain.value=6;l.connect(lg);lg.connect(o.frequency);l.start(t+d);l.stop(t+d+len)}o.connect(lp);lp.connect(g);g.connect(ac.destination);o.start(t+d);o.stop(t+d+len+.02)})},
- buzzer:()=>{if(!ac)return;const t=ac.currentTime,out=ac.createGain(),ws=ac.createWaveShaper(),lp=ac.createBiquadFilter(),c=new Float32Array(256);for(let i=0;i<256;i++){const x=i/128-1;c[i]=Math.tanh(3*x)}ws.curve=c;lp.type='lowpass';lp.frequency.value=3200;
-  out.gain.setValueAtTime(.0001,t);out.gain.exponentialRampToValueAtTime(.32,t+.012);out.gain.setValueAtTime(.32,t+.62);out.gain.exponentialRampToValueAtTime(.0001,t+.72);
-  [[123,'square',.5],[130.5,'square',.45],[246,'sawtooth',.25],[61.5,'square',.3]].forEach(([f,ty,v])=>{const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(ws);o.start(t);o.stop(t+.75)});
-  ws.connect(lp);lp.connect(out);out.connect(ac.destination)},
+ buzzer:()=>{if(!ac)return;const t=ac.currentTime,D=.6,out=ac.createGain(),lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1100;lp.Q.value=.7;
+  out.gain.setValueAtTime(.0001,t);out.gain.exponentialRampToValueAtTime(.26,t+.025);out.gain.setValueAtTime(.26,t+D-.18);out.gain.exponentialRampToValueAtTime(.0001,t+D);
+  /* buzzer de plateau : accord grave et rond (deux notes légèrement désaccordées + une octave douce), sans distorsion */
+  [[185,'sawtooth',.32],[186.8,'sawtooth',.28],[233,'square',.12],[370,'sine',.25],[92.5,'sine',.35]].forEach(([f,ty,v])=>{const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(lp);o.start(t);o.stop(t+D+.05)});
+  lp.connect(out);out.connect(ac.destination)},
  tap:()=>tone(1400,0,.05,'square',.06),
  win:()=>[784,988,1319].forEach((f,i)=>tone(f,i*.07,.22,'triangle',.16)),
  pt:()=>{tone(988,0,.12,'sine',.14);tone(1319,.08,.2,'sine',.14)},
@@ -477,7 +478,7 @@ function bzData(d){if(!d||typeof d.id!=='string'||!/^[a-z0-9]{4,16}$/.test(d.id)
  bzRefresh()}
 function bzRefresh(){const sg=teams().map((t,i)=>bzCount(i)).join();if(sg!==bzSig){bzSig=sg;if(S.scr==='bz'||S.scr==='pl')render()}}
 function buzz(i){if(PUB||!bzOpenNow()||bzOut.includes(i)||i>=S.nt)return;bzWin=i;ansEnd=Date.now()+ANS_SEC*1000;tLeft=Math.max(0,tEnd-Date.now());tState='stop';pauseAll();sfx.buzzer();bzLast='';render();fxAt('bzw',COLORS[i],70)}
-let bzGood=-1,ansEnd=0;const ANS_SEC=10;function bzReset(){bzWin=-1;bzGood=-1;bzOut=[];bzAll()}
+let bzGood=-1,ansEnd=0,noTok=0;const ANS_SEC=10;function bzReset(){bzWin=-1;bzGood=-1;bzOut=[];bzAll()}
 const bzCount=i=>PUB?((RT.cnt||[])[i]||0):Object.values(PH).filter(p=>p.team===i&&Date.now()-p.t<20000).length;
 const bzAny=()=>teams().some((t,i)=>bzCount(i));
 function bzBar(){if(!bzAny())return'';return`<div class="bzbar">Buzzers connectés :${teams().map((t,i)=>`<span class="${bzCount(i)?'':'off'}" style="--c:${t.c}"><i></i> ${esc(t.n)}${bzCount(i)>1?' ×'+bzCount(i):''}</span>`).join('')}</div>`}
@@ -698,8 +699,9 @@ function act(id,btn){
   case 'bz-lock':S.lock=!S.lock;bzLast='';render();bzAll();return;
   case 'bz-back':{const b=S.bzBack||'bt';if(b==='pl'&&curTheme()){S.scr='pl';render()}else go('bt');return}
   case 'bz-ok':{const i=bzWin;if(i<0)return;bzGood=i;const v=S.cur&&S.cur.x2?2:1;award(i,v);S.hist.push([i,v]);sfx.pt();return act('rev')}
-  case 'bz-no':{if(bzWin<0)return;bzOut.push(bzWin);bzWin=-1;sfx.buzz();
-   if(bzOut.length<S.nt){if(S.cur&&(S.cur.yt||S.cur.q)){tState='arm';tArm=Math.max(tLeft,3000);armAt=Date.now();resumeTrack(S.cur)}else{tState='run';tEnd=Date.now()+Math.max(tLeft,3000);lastS=-1;if(S.cur)resumeTrack(S.cur)}}render();return}
+  case 'bz-no':{if(bzWin<0)return;bzOut.push(bzWin);bzWin=-1;sfx.buzz();const tok=++noTok,cur=S.cur,trk=S.track;
+   /* on laisse le « wah-wah » se terminer (1,6 s) avant de relancer la musique */
+   if(bzOut.length<S.nt)setTimeout(()=>{if(tok!==noTok||S.rev||bzWin>=0||S.cur!==cur||S.track!==trk||S.scr!=='pl')return;if(S.cur&&(S.cur.yt||S.cur.q)){tState='arm';tArm=Math.max(tLeft,3000);armAt=Date.now();resumeTrack(S.cur)}else{tState='run';tEnd=Date.now()+Math.max(tLeft,3000);lastS=-1;if(S.cur)resumeTrack(S.cur)}render();bzAll()},1600);render();return}
   case 'undo':if(S.hist.length){const h=S.hist.pop();Array.isArray(h)?award(h[0],-h[1]):award(h,-1)}return render();
   case 'run':{const tr=S.cur;
    if(tState==='run'){tLeft=Math.max(0,tEnd-Date.now());tState='stop';if(tr)pauseAll();paintTimer()}
