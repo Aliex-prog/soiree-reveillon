@@ -509,7 +509,7 @@ scr.cd=()=>`<div class="top"><span>Compte à rebours</span><span id="clock"></sp
 <div class="cd"><p class="kick" id="cdk"></p><div class="big" id="cdt"></div></div>
 <div class="row" style="justify-content:center"><button id="back">Retour</button><button id="test">${testEnd||partyUntil?'Arrêter le test':'Tester l\u2019effet de minuit'}</button></div>`;
 
-const thIcon=n=>/disney/i.test(n)?'✨':/anim/i.test(n)?'🎈':/film|série/i.test(n)?'🎬':/chanson|fran/i.test(n)?'🎙️':'🎵';
+const thIcon=n=>/dessin/i.test(n)?'📺':/ann[ée]es/i.test(n)?'📼':/disney/i.test(n)?'✨':/anim/i.test(n)?'🎈':/film|série/i.test(n)?'🎬':/chanson|fran/i.test(n)?'🎙️':'🎵';
 function thCard(t,i,big){const tot=t.cnt||0,pl=(S.played[t.n]||[]).length,pc=tot?Math.min(100,Math.round(pl/tot*100)):0,done=S.done.includes(t.n);
  return`<button id="th-${i}" class="thc${big?' big':''}${done?' done':''}" style="--c:${t.c}"><span class="thi">${thIcon(t.n)}</span><b>${esc(t.n)}</b>
  <span class="thm">${tot?tot+' extraits'+(pl?' · '+pl+' joués':''):t.kind==='y'?'Playlist YouTube':''}</span>${tot?`<i class="thp"><i style="width:${pc}%"></i></i>`:''}</button>`}
