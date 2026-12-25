@@ -342,7 +342,7 @@ const TRACK_SEC=30,EXTRACT_START=40;
 const app=document.getElementById('app');
 const QS=new URLSearchParams(location.search),BZ=QS.get('buzz'),PUB=QS.get('ecran')==='1';
 /* liaison régie <-> écran projecteur (deux fenêtres du même navigateur) */
-const APPV=17,PID=Math.random().toString(36).slice(2,10)+Date.now().toString(36),LOADT=Date.now();
+const APPV=18,PID=Math.random().toString(36).slice(2,10)+Date.now().toString(36),LOADT=Date.now();
 /* canal versionné : une ancienne fenêtre projecteur restée ouverte n'entend plus rien */
 const CH=('BroadcastChannel' in window)?new BroadcastChannel('soiree-reveillon-ecran-v'+APPV):null;
 /* une seule régie et un seul écran projecteur : la page la plus récente gagne, l'ancienne s'arrête */
@@ -968,12 +968,12 @@ function phoneStart(){document.body.classList.add('phone');['ytbox','rvbox','fx'
  const MSG={open:'Buzzez dès que vous reconnaissez le morceau',wait:'Attendez le lancement de l\u2019extrait',win:'Vous avez la main\u00a0: répondez\u00a0!',good:'Bonne réponse\u00a0! Bravo 🎉',lost:'',out:'Mauvaise réponse : plus de buzz sur ce morceau'};
  const send=(k,x)=>mq&&mq.pub(T+'/up',Object.assign({id,k,team:P.team},x||{}),{qos:0});
  const live=()=>got&&Date.now()-lastMsg<6000;
- let wl=null,ns=null;const keepAwake=async()=>{try{if('wakeLock' in navigator&&window.isSecureContext){if(!wl&&!document.hidden){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}return}}catch(e){}
-  try{if(!ns){ns=document.createElement('video');ns.src='nosleep.mp4';ns.muted=true;ns.loop=true;ns.playsInline=true;ns.setAttribute('playsinline','');ns.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';document.body.appendChild(ns)}if(ns.paused)ns.play().catch(()=>{})}catch(e){}};
+ let wl=null,ns=null;const awake=()=>!!wl||!!(ns&&!ns.paused);const keepAwake=async()=>{try{if('wakeLock' in navigator&&window.isSecureContext){if(!wl&&!document.hidden){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null;drawn='';draw()});drawn='';draw()}return}}catch(e){}
+  try{if(!ns){ns=document.createElement('video');ns.src='nosleep.mp4';ns.muted=true;ns.loop=true;ns.playsInline=true;ns.setAttribute('playsinline','');ns.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';ns.addEventListener('playing',()=>{drawn='';draw()});ns.addEventListener('pause',()=>{drawn='';draw()});document.body.appendChild(ns)}if(ns.paused)ns.play().catch(()=>{})}catch(e){}};
  const fs=()=>{try{if(!document.fullscreenElement&&!matchMedia('(display-mode: standalone)').matches&&!matchMedia('(display-mode: fullscreen)').matches)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})}catch(e){}};
  addEventListener('pointerdown',()=>{keepAwake();fs()},{passive:true});
  function draw(){const t=P.teams[P.team],n=mq?mq.n():0,ok=live();
-  const plus=P.plus&&Date.now()-P.plusT<2200?P.plus:0,fx=P.fx&&Date.now()-P.fxT<2600?P.fx:'';const sig=JSON.stringify([got,ok,n,P,!!pend,plus,fx]);if(sig===drawn)return;drawn=sig;
+  const plus=P.plus&&Date.now()-P.plusT<2200?P.plus:0,fx=P.fx&&Date.now()-P.fxT<2600?P.fx:'';const sig=JSON.stringify([got,ok,n,P,!!pend,plus,fx,awake()]);if(sig===drawn)return;drawn=sig;
   const rank=(()=>{if(!t||!P.teams.some(x=>+x.s>0))return'';const r=1+P.teams.filter(x=>(+x.s||0)>(+t.s||0)).length;return r===1?'Vous êtes 1ᵉʳ 🥇':r===2?'Vous êtes 2ᵉ 🥈':r===3?'Vous êtes 3ᵉ 🥉':'Vous êtes '+r+'ᵉ'})();
   const dot=`<p class="ph-net ${ok?'ok':n?'mid':'ko'}"><i></i>${ok?'Connecté à la soirée':n?'En attente de l\u2019écran de la soirée…':'Connexion…'}</p>`;
   let h=`<div class="ph${fx?' fx-'+fx:''}" style="--tc:${t?t.c:'#d6b25e'}"><p class="ph-k">Réveillon</p><h2 class="ph-t">Buzzer</h2>`;
@@ -985,7 +985,7 @@ function phoneStart(){document.body.classList.add('phone');['ytbox','rvbox','fx'
 <button class="bigbz ${P.st}" id="bzb" style="--c:${t.c}"${P.st==='open'&&!pend?'':' disabled'}>BUZZ</button>
 <p class="ph-msg">${esc(P.st==='lost'?'Trop lent\u00a0! 🐢 '+P.who+' a buzzé avant vous':pend?'Buzz envoyé…':MSG[P.st]||'')}</p>
 ${P.lock?`<p class="ph-net">🔒 ${P.mode==='jo'?'Joueurs verrouillés':'Équipes verrouillées'}</p>`:`<button class="ph-link" data-t="-1">${P.mode==='jo'?'Ce n\u2019est pas moi':'Changer d\u2019équipe'}</button>`}`;
-  app.innerHTML=h+dot+'</div>';
+  app.innerHTML=h+dot+(t?`<p class="ph-net">${awake()?'🔆 Écran gardé allumé':'💤 Touche l\u2019écran pour l\u2019empêcher de se mettre en veille'}</p>`:'')+'</div>';
   app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{if(P.lock&&P.team>=0)return;P.team=+b.dataset.t;P.pickT=Date.now();P.taken=0;try{localStorage.setItem('bzTeam_'+code,P.team)}catch(e){}send('team');drawn='';draw()});
   const bb=document.getElementById('bzb');if(bb)bb.addEventListener('pointerdown',e=>{e.preventDefault();if(P.st!=='open'||pend)return;
    pend=Date.now();const bid=rid();send('buzz',{b:bid});unlock();SFX.tap();{const w=document.createElement('i');w.className='wave';w.style.setProperty('--c',(P.teams[P.team]||{}).c||'#d6b25e');const r=bb.getBoundingClientRect();w.style.left=(r.left+r.width/2)+'px';w.style.top=(r.top+r.height/2)+'px';document.body.appendChild(w);setTimeout(()=>w.remove(),700)}navigator.vibrate&&navigator.vibrate(40);
