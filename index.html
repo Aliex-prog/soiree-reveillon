@@ -342,7 +342,7 @@ const TRACK_SEC=30,EXTRACT_START=40;
 const app=document.getElementById('app');
 const QS=new URLSearchParams(location.search),BZ=QS.get('buzz'),PUB=QS.get('ecran')==='1';
 /* liaison régie <-> écran projecteur (deux fenêtres du même navigateur) */
-const APPV=18,PID=Math.random().toString(36).slice(2,10)+Date.now().toString(36),LOADT=Date.now();
+const APPV=19,PID=Math.random().toString(36).slice(2,10)+Date.now().toString(36),LOADT=Date.now();
 /* canal versionné : une ancienne fenêtre projecteur restée ouverte n'entend plus rien */
 const CH=('BroadcastChannel' in window)?new BroadcastChannel('soiree-reveillon-ecran-v'+APPV):null;
 /* une seule régie et un seul écran projecteur : la page la plus récente gagne, l'ancienne s'arrête */
@@ -969,7 +969,7 @@ function phoneStart(){document.body.classList.add('phone');['ytbox','rvbox','fx'
  const send=(k,x)=>mq&&mq.pub(T+'/up',Object.assign({id,k,team:P.team},x||{}),{qos:0});
  const live=()=>got&&Date.now()-lastMsg<6000;
  let wl=null,ns=null;const awake=()=>!!wl||!!(ns&&!ns.paused);const keepAwake=async()=>{try{if('wakeLock' in navigator&&window.isSecureContext){if(!wl&&!document.hidden){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null;drawn='';draw()});drawn='';draw()}return}}catch(e){}
-  try{if(!ns){ns=document.createElement('video');ns.src='nosleep.mp4';ns.muted=true;ns.loop=true;ns.playsInline=true;ns.setAttribute('playsinline','');ns.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';ns.addEventListener('playing',()=>{drawn='';draw()});ns.addEventListener('pause',()=>{drawn='';draw()});document.body.appendChild(ns)}if(ns.paused)ns.play().catch(()=>{})}catch(e){}};
+  try{if(!ns){ns=document.createElement('video');ns.src='nosleep.mp4';ns.setAttribute('title','Buzzer');ns.loop=true;ns.playsInline=true;ns.setAttribute('playsinline','');/* vidéo silencieuse NON muette (piste audio vide) : les téléphones ne gardent l'écran allumé que pour une vraie lecture */ns.style.cssText='position:absolute;left:-100%;top:-100%;width:64px;height:64px;pointer-events:none';ns.addEventListener('playing',()=>{drawn='';draw()});ns.addEventListener('pause',()=>{drawn='';draw()});document.body.appendChild(ns)}if(ns.paused){ns.muted=false;ns.play().catch(()=>{ns.muted=true;ns.play().catch(()=>{})})}}catch(e){}};
  const fs=()=>{try{if(!document.fullscreenElement&&!matchMedia('(display-mode: standalone)').matches&&!matchMedia('(display-mode: fullscreen)').matches)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})}catch(e){}};
  addEventListener('pointerdown',()=>{keepAwake();fs()},{passive:true});
  function draw(){const t=P.teams[P.team],n=mq?mq.n():0,ok=live();
