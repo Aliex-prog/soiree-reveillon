@@ -30,7 +30,25 @@ var webFS embed.FS
 
 const mediaName = "Blind test soirée"
 
-const version = 16
+// edition : "" (soirée du 31) ou "noel" (blind test de Noël), fixée à la compilation.
+// L'édition de Noël utilise d'autres ports : ses réglages et scores restent séparés de ceux du 31.
+var edition = ""
+
+func basePort() int {
+	if edition == "noel" {
+		return 8051
+	}
+	return 8031
+}
+
+func appTitle() string {
+	if edition == "noel" {
+		return "Blind test de Noël"
+	}
+	return "Soirée du réveillon"
+}
+
+const version = 17
 
 // Seules les pages servies par ce programme peuvent se connecter (pas un autre site ouvert dans le navigateur).
 var upgrader = websocket.Upgrader{
@@ -360,7 +378,7 @@ func openBrowser(url string) {
 func main() {
 	media := findMedia()
 	// Déjà lancé ? On ouvre simplement la page au lieu de démarrer un second programme.
-	for p := 8031; p < 8041; p++ {
+	for p := basePort(); p < basePort()+10; p++ {
 		cl := http.Client{Timeout: 700 * time.Millisecond}
 		if r, err := cl.Get(fmt.Sprintf("http://127.0.0.1:%d/api/info", p)); err == nil {
 			var j map[string]any
@@ -387,7 +405,7 @@ func main() {
 	}
 	port := 0
 	var ln net.Listener
-	for p := 8031; p < 8041; p++ {
+	for p := basePort(); p < basePort()+10; p++ {
 		l, err := net.Listen("tcp", fmt.Sprintf(":%d", p))
 		if err == nil {
 			ln, port = l, p
@@ -395,7 +413,7 @@ func main() {
 		}
 	}
 	if ln == nil {
-		fmt.Println("Impossible de démarrer : les ports 8031 à 8040 sont déjà utilisés.")
+		fmt.Printf("Impossible de démarrer : les ports %d à %d sont déjà utilisés.\n", basePort(), basePort()+9)
 		fmt.Println("Appuie sur Entrée pour fermer.")
 		fmt.Scanln()
 		return
@@ -406,7 +424,7 @@ func main() {
 	mux.HandleFunc("/api/info", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		json.NewEncoder(w).Encode(map[string]any{"v": version, "local": true, "ips": lanIPs(), "port": port, "media": media != ""})
+		json.NewEncoder(w).Encode(map[string]any{"v": version, "edition": edition, "local": true, "ips": lanIPs(), "port": port, "media": media != ""})
 	})
 	if media != "" {
 		mux.Handle("/media/", http.StripPrefix("/media/", http.FileServer(noDirFS{http.Dir(media)})))
@@ -417,7 +435,7 @@ func main() {
 		static.ServeHTTP(w, r)
 	})
 	fmt.Println("=============================================")
-	fmt.Println("   Soirée du réveillon : c'est parti !")
+	fmt.Println("   " + appTitle() + " : c'est parti !")
 	fmt.Println("=============================================")
 	fmt.Println()
 	if media != "" {

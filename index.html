@@ -215,6 +215,16 @@ button.ghost{background:transparent;border-style:dashed;color:var(--dim)}
 /* ===== animations du blind test ===== */
 #ovl .ovbg{position:absolute;inset:0;background:rgba(6,5,4,.6);animation:fadeIn .3s both,ovOut .45s ease-in forwards;animation-delay:0s,var(--out)}#ovl .ovbg.deep{background:rgba(6,5,4,.94)}@keyframes fadeIn{from{opacity:0}}
 #ovl .ov,#ovl .ov *,#ovl .bub,#ovl .ov-cork,#ovl .ov-emo,.flyp{will-change:transform,opacity}
+body.noel{background:radial-gradient(1200px 600px at 15% -10%,rgba(200,40,50,.18),transparent 60%),radial-gradient(1000px 600px at 90% 110%,rgba(40,140,90,.16),transparent 60%),#0b0a09}
+body.noel .home h1{background:linear-gradient(90deg,#f2d27a,#e5484d 55%,#f2d27a);-webkit-background-clip:text;background-clip:text;color:transparent}
+body.noel .home h1::before{content:'🎄 ';-webkit-text-fill-color:initial}
+.garland{position:fixed;top:0;left:0;right:0;height:22px;display:flex;justify-content:space-around;pointer-events:none;z-index:3;background:linear-gradient(180deg,rgba(0,0,0,.35),transparent)}
+.garland i{width:10px;height:14px;margin-top:5px;border-radius:50% 50% 45% 45%;background:var(--c);box-shadow:0 0 10px var(--c);animation:blink 1.4s ease-in-out infinite alternate;animation-delay:var(--d);will-change:opacity}
+@keyframes blink{0%{opacity:.35}100%{opacity:1}}
+.snow{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.snow i{position:absolute;top:-2em;font-style:normal;color:#fff;font-size:var(--s);animation:snow var(--d) linear infinite;animation-delay:var(--w);will-change:transform}
+@keyframes snow{0%{transform:translate(0,-5vh)}100%{transform:translate(var(--x),110vh)}}
+body.phone .snow,body.phone .garland{display:none}
 #ovl{position:fixed;inset:0;pointer-events:none;z-index:60;display:grid;place-items:center;overflow:hidden}
 .ov{position:relative;display:flex;flex-direction:column;align-items:center;gap:.6vh;text-align:center;padding:3vh 5vw;border-radius:1.2rem;background:radial-gradient(closest-side,rgba(10,9,8,.92),rgba(10,9,8,.75) 70%,transparent);animation:ovOut .45s ease-in forwards;animation-delay:var(--out,2.4s)}
 .ov h1{margin:0;font:italic 700 clamp(48px,10vw,170px)/1 'Playfair Display',Georgia,serif;color:var(--c,#d6b25e);text-shadow:0 .04em .12em rgba(0,0,0,.6);will-change:transform,opacity;animation:zoomIn .7s cubic-bezier(.2,1.6,.4,1) both}
@@ -332,7 +342,7 @@ const TRACK_SEC=30,EXTRACT_START=40;
 const app=document.getElementById('app');
 const QS=new URLSearchParams(location.search),BZ=QS.get('buzz'),PUB=QS.get('ecran')==='1';
 /* liaison régie <-> écran projecteur (deux fenêtres du même navigateur) */
-const APPV=16,PID=Math.random().toString(36).slice(2,10)+Date.now().toString(36),LOADT=Date.now();
+const APPV=17,PID=Math.random().toString(36).slice(2,10)+Date.now().toString(36),LOADT=Date.now();
 /* canal versionné : une ancienne fenêtre projecteur restée ouverte n'entend plus rien */
 const CH=('BroadcastChannel' in window)?new BroadcastChannel('soiree-reveillon-ecran-v'+APPV):null;
 /* une seule régie et un seul écran projecteur : la page la plus récente gagne, l'ancienne s'arrête */
@@ -487,6 +497,10 @@ function runAnim(k,d,o){const T=teams(),t=T[d.i]||{n:'',c:'#d6b25e'};let h='',du
    dur=9000;setTimeout(()=>confetti(calm?40:130),1600)}
  o.innerHTML=`<div class="ovbg${k==='podium'?' deep':''}" style="--out:${(dur-500)/1000}s"></div>`+h;return dur}
 
+/* ---------- décor de Noël ---------- */
+function noelDecor(){document.body.classList.add('noel');document.title=PUB?'Blind test de Noël · écran':'Blind test de Noël';
+ const g=document.createElement('div');g.className='garland';g.innerHTML=Array.from({length:28},(_,i)=>`<i style="--d:${(i%4)*.35}s;--c:${['#e5484d','#f2d27a','#3fb37f','#6aa8ff'][i%4]}"></i>`).join('');document.body.appendChild(g);
+ const sn=document.createElement('div');sn.className='snow';sn.innerHTML=Array.from({length:calm?12:34},()=>`<i style="left:${Math.random()*100}%;--s:${.5+Math.random()*1.1}em;--d:${9+Math.random()*12}s;--w:-${Math.random()*20}s;--x:${(Math.random()-.5)*14}vw;opacity:${.35+Math.random()*.5}">❄</i>`).join('');document.body.appendChild(sn)}
 /* ---------- feux d'artifice ---------- */
 const cv=document.getElementById('fx'),cx=cv.getContext('2d');
 let P=[],W=0,H=0;
@@ -507,7 +521,7 @@ function party(){if(partyUntil)return Date.now()<partyUntil;const d=new Date();r
 function yearNext(){const d=new Date();return party()&&!testEnd&&!partyUntil?d.getFullYear():d.getFullYear()+1}
 const p2=n=>String(n).padStart(2,'0');
 function hms(ms){const s=Math.ceil(ms/1000);return p2(Math.floor(s/3600))+':'+p2(Math.floor(s/60)%60)+':'+p2(s%60)}
-function chip(){if(party())return'Bonne année '+yearNext()+' !';const r=rem(),s=Math.ceil(r/1000);
+function chip(){if(isNoel())return'Joyeux Noël 🎄';if(party())return'Bonne année '+yearNext()+' !';const r=rem(),s=Math.ceil(r/1000);
  if(s>86400){const j=Math.ceil(s/86400);return'Réveillon dans '+j+' jour'+(j>1?'s':'')}
  if(s>3600)return'Minuit dans '+Math.floor(s/3600)+' h '+p2(Math.floor(s/60)%60);
  return'Minuit dans '+hms(r).slice(3)}
@@ -607,7 +621,16 @@ const icon={
 };
 const top=t=>`<div class="top">${t}<span style="display:flex;gap:.5em">${disp()?'<span class="chip" style="color:#3ddc97">📽️ Projecteur connecté</span>':''}<span class="chip" id="chip">${esc(chip())}</span></span></div>`;
 const scr={};
-scr.home=()=>{const th=thList().filter(t=>t.kind!=='m');return`${top('<span>Ce soir à la maison</span>')}
+scr.home=()=>{const th=thList().filter(t=>t.kind!=='m');if(isNoel())return`${top('<span>Noël à la maison</span>')}
+<div class="home">
+ <div><h1>Blind test<br>de Noël</h1>
+ <p class="lead">Chacun son buzzer, chacun ses points : qui reconnaîtra le plus de musiques ?</p></div>
+ <div class="tiles">
+  <button class="tile" id="go-bt">${icon.bt}<div><b>Blind test</b><span>${th.length?th.length+(th.length>1?' thèmes':' thème'):'Les thèmes et les scores'}</span></div></button>
+  <button class="tile" id="go-tm">${icon.tm}<div><b>${S.mode==='jo'?'Joueurs':'Équipes'}</b><span>${S.nt} ${S.mode==='jo'?'joueurs':'équipes'} : ${esc(teams().map(t=>t.n).join(', '))}</span></div></button>
+ </div>
+</div>
+<div class="row" style="justify-content:center"><button id="open-ecran">${disp()?'📽️ Écran projecteur ouvert':'Ouvrir l\u2019écran projecteur 📽️'}</button><button id="fs">Plein écran</button></div>`;return`${top('<span>Ce soir à la maison</span>')}
 <div class="home">
  <div><h1>Soirée<br>du réveillon</h1>
  <p class="lead">Un écran pour toute la soirée : le blind test en équipes, le karaoké avec les paroles à l'écran, puis le grand compte à rebours jusqu'à minuit.</p></div>
@@ -724,7 +747,7 @@ function render(){
  const nw=shown!==S.scr;app.innerHTML=scr[S.scr]();shown=S.scr;
  if(nw&&!calm){app.classList.remove('enter');void app.offsetWidth;app.classList.add('enter')}
  document.body.dataset.lv=!disp()&&S.scr==='pl'&&S.cur&&S.cur.q&&S.rev?'reveal':'off';
- document.body.classList.toggle('many',S.nt>4);
+ document.body.classList.toggle('many',S.nt>4);if(isNoel()&&!document.body.classList.contains('noel'))noelDecor();
  document.body.dataset.yt=disp()?'off':S.scr==='pl'&&S.cur&&S.cur.yt?(S.rev?'reveal':'hide'):S.scr==='sing'&&kSong()&&kSong().yt?'sing':'off';
  const pref={home:'go-bt',bt:'th-0',bz:'bz-back',pl:bzWin>=0&&!S.rev?'bz-ok':S.rev?'next':'run',rk:'go-bt',ka:S.kt&&!S.kt.th?'k-yt':'spin',cd:'back',tm:'go-home',sing:'pp'}[S.scr];
  const el=PUB?null:(same&&fid&&document.getElementById(fid))||document.getElementById(pref)||app.querySelector('button');
@@ -777,9 +800,9 @@ setInterval(()=>{
  if(testEnd&&r<=0){testEnd=0;partyUntil=n+60000}
  if(partyUntil&&n>=partyUntil){partyUntil=0;if(S.scr==='cd')render()}
  const pa=party();
- if(pa&&!wasParty){lsfx.fanfare();for(let i=0;i<6;i++)setTimeout(rnd,i*150);if(S.scr==='cd')paintCd()}
+ if(pa&&!wasParty&&!isNoel()){lsfx.fanfare();for(let i=0;i<6;i++)setTimeout(rnd,i*150);if(S.scr==='cd')paintCd()}
  wasParty=pa;
- if(!PUB&&!pa&&r<=25000&&r>0&&S.scr!=='cd'&&!autoDone){autoDone=true;go('cd')}
+ if(!PUB&&!pa&&!isNoel()&&r<=25000&&r>0&&S.scr!=='cd'&&!autoDone){autoDone=true;go('cd')}
  const c=document.getElementById('chip');if(c)c.textContent=chip();
  if(S.scr==='cd')paintCd();
  if(S.scr==='pl'&&tState==='run')paintTimer();
@@ -989,6 +1012,7 @@ function start(d){
  if(!saved){try{saved=JSON.parse(localStorage.getItem('soireeReveillon')||'null')}catch(e){}}
  if(saved&&saved.scr)S=Object.assign(fresh(),saved);
  {const F=fresh();if(!saved||!saved.scr)S=S||F;while(S.sc.length<8)S.sc.push(0);['names','tnames','pnames'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=F[k].slice();while(S[k].length<8)S[k].push(F[k][S[k].length])})
+  if(isNoel()&&(!saved||!saved.scr)&&S.mode!=='jo'){S.tnames=S.names.slice();S.tnt=S.nt;S.mode='jo';S.names=S.pnames.slice();S.nt=S.pnt}
   if(LOCALPLAYERS&&LOCALPLAYERS.length&&S.pnames.every((n,i)=>!n.trim()||/^Joueur \d$/.test(n))){S.pnames=LOCALPLAYERS.concat(DEF_PLAYERS.slice(LOCALPLAYERS.length));S.pnt=LOCALPLAYERS.length;if(S.mode==='jo'){S.names=S.pnames.slice();S.nt=S.pnt}}}
  if(S.scr==='pl')S.scr='bt';if(S.scr==='sing')S.scr='ka';S.cur=null;S.rev=false;S.loading=false;
  if(S.kt&&typeof S.kt!=='object')S.kt=null;if(S.scr==='sing')S.scr='ka';
@@ -1007,6 +1031,7 @@ async function initLocal(){if(location.protocol!=='http:')return;
   /* prénoms des joueurs : fichier joueurs.json du dossier, gardé sur le PC (pas dans le site public) */
   try{const r=await fetch('/media/joueurs.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(Array.isArray(j))LOCALPLAYERS=j.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim().slice(0,18)).slice(0,8)}}catch(e){}}}
 let LOCALPLAYERS=null;
+const isNoel=()=>!!((LOCAL&&LOCAL.edition==='noel')||QS.get('noel')==='1');
 const boot=d=>initLocal().then(()=>start(d));
 window.claude&&window.claude.hot&&window.claude.hot.ready?window.claude.hot.ready(boot):boot(window.claude&&window.claude.hot&&window.claude.hot.data||{});
 }
