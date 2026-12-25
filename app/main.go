@@ -48,7 +48,7 @@ func appTitle() string {
 	return "Soirée du réveillon"
 }
 
-const version = 19
+const version = 20
 
 // Seules les pages servies par ce programme peuvent se connecter (pas un autre site ouvert dans le navigateur).
 var upgrader = websocket.Upgrader{

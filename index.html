@@ -225,6 +225,7 @@ body.noel .home h1::before{content:'🎄 ';-webkit-text-fill-color:initial}
 .snow i{position:absolute;top:-2em;font-style:normal;color:#fff;font-size:var(--s);animation:snow var(--d) linear infinite;animation-delay:var(--w);will-change:transform}
 @keyframes snow{0%{transform:translate(0,-5vh)}100%{transform:translate(var(--x),110vh)}}
 body.phone .snow,body.phone .garland{display:none}
+.askbox{text-align:center;display:flex;flex-direction:column;align-items:center;gap:1.5vh;animation:zoomIn .6s cubic-bezier(.2,1.4,.4,1) both}.askbox h1{margin:0;font:italic 700 clamp(44px,8vw,130px)/1.05 'Playfair Display',serif;color:var(--gold,#d6b25e)}.ask-k{margin:0;letter-spacing:.2em;text-transform:uppercase;font-size:.85em;opacity:.7}
 #ovl{position:fixed;inset:0;pointer-events:none;z-index:60;display:grid;place-items:center;overflow:hidden}
 .ov{position:relative;display:flex;flex-direction:column;align-items:center;gap:.6vh;text-align:center;padding:3vh 5vw;border-radius:1.2rem;background:radial-gradient(closest-side,rgba(10,9,8,.92),rgba(10,9,8,.75) 70%,transparent);animation:ovOut .45s ease-in forwards;animation-delay:var(--out,2.4s)}
 .ov h1{margin:0;font:italic 700 clamp(48px,10vw,170px)/1 'Playfair Display',Georgia,serif;color:var(--c,#d6b25e);text-shadow:0 .04em .12em rgba(0,0,0,.6);will-change:transform,opacity;animation:zoomIn .7s cubic-bezier(.2,1.6,.4,1) both}
@@ -342,7 +343,7 @@ const TRACK_SEC=30,EXTRACT_START=40;
 const app=document.getElementById('app');
 const QS=new URLSearchParams(location.search),BZ=QS.get('buzz'),PUB=QS.get('ecran')==='1';
 /* liaison régie <-> écran projecteur (deux fenêtres du même navigateur) */
-const APPV=19,PID=Math.random().toString(36).slice(2,10)+Date.now().toString(36),LOADT=Date.now();
+const APPV=20,PID=Math.random().toString(36).slice(2,10)+Date.now().toString(36),LOADT=Date.now();
 /* canal versionné : une ancienne fenêtre projecteur restée ouverte n'entend plus rien */
 const CH=('BroadcastChannel' in window)?new BroadcastChannel('soiree-reveillon-ecran-v'+APPV):null;
 /* une seule régie et un seul écran projecteur : la page la plus récente gagne, l'ancienne s'arrête */
@@ -677,6 +678,11 @@ ${board()}
 <div class="row resets"><button id="rz-sc" class="ghost${S.cz==='sc'?' warn':''}">${S.cz==='sc'?'Confirmer : tous les points à 0':'↺ Points à zéro'}</button><button id="rz-th" class="ghost${S.cz==='th'?' warn':''}">${S.cz==='th'?'Confirmer : thèmes comme neufs':'↺ Thèmes à zéro'}${BAD.size?` <small>(${BAD.size} écarté${BAD.size>1?'s':''})</small>`:''}</button></div>`};
 
 scr.pl=()=>{const th=curTheme()||{n:S.thn,c:'#fff',kind:'m'},tr=S.cur,A=th.kind!=='m',Y=tr&&(tr.yt||tr.q);
+ /* au bout de 20 morceaux, puis tous les 10 : on demande si on change de thème */
+ if(S.ask){const left=Math.max(0,(th.cnt||0)-((S.played[th.n]||[]).length));return`${top(`<span>Blind test · <b style="color:${th.c}">${esc(th.n)}</b></span>`)}
+<div class="grow"><div class="askbox"><p class="ask-k">${S.track-1} morceaux joués${left?' · encore '+left+' dans ce thème':''}</p><h1>On change de thème ?</h1><p class="lead">Faites vos jeux : on continue avec 10 morceaux de plus, ou on passe à autre chose ?</p></div></div>
+${board()}
+<div class="row" style="justify-content:center"><button class="cta" id="ask-more">Continuer (+10 morceaux)</button><button id="ask-change">Changer de thème</button><button id="podium">🏆 Podium</button></div>`}
  let mid;
  if(S.loading)mid='<h2>Chargement des morceaux…</h2>';
  else if(A&&!tr)mid='<h2>Aucun morceau disponible pour ce thème.</h2><p class="state">Choisissez un autre thème.</p>';
@@ -833,7 +839,7 @@ function act(id,btn){
  if(id.startsWith('nt-')){S.nt=+id.slice(3);if(S.mode==='jo')S.pnt=S.nt;else S.tnt=S.nt;return render()}
  if(id.startsWith('md-')){const m=id.slice(3);if(m===S.mode)return;if(S.mode==='jo'){S.pnames=S.names.slice();S.pnt=S.nt}else{S.tnames=S.names.slice();S.tnt=S.nt}
   S.mode=m;S.names=(m==='jo'?S.pnames:S.tnames).slice();S.nt=m==='jo'?S.pnt:S.tnt;S.sc=[0,0,0,0,0,0,0,0];S.hist=[];S.stk={t:-1,n:0};PH=Object.create(null);bzReset();bzLast='';return render()}
- if(id.startsWith('th-')){const th=thList()[+id.slice(3)];if(!th)return;bzReset();S.thn=th.n;if(!S.done.includes(th.n))S.done.push(th.n);S.track=1;stopTimer();S.cur=null;S.rev=false;go('pl');pickTrack().then(render);return}
+ if(id.startsWith('th-')){const th=thList()[+id.slice(3)];if(!th)return;bzReset();S.thn=th.n;if(!S.done.includes(th.n))S.done.push(th.n);S.track=1;S.lim=20;S.ask=false;stopTimer();S.cur=null;S.rev=false;go('pl');pickTrack().then(render);return}
  if(id.startsWith('pt-')){const i=+id.slice(3),v=S.cur&&S.cur.x2?2:1;goodAnswer(i,v);render();return}
  switch(id){
   case 'bz-lock':S.lock=!S.lock;bzLast='';render();bzAll();return;
@@ -851,7 +857,9 @@ function act(id,btn){
   case 'ban':{const tr=S.cur;if(tr&&(tr.yt||tr.q)){BAD.add(key(tr));BANS.push(key(tr));try{localStorage.setItem('soireeBans',JSON.stringify(BANS))}catch(e){}}return act('next')}
   case 'open-ecran':{const w=window.open(location.pathname+'?ecran=1','soiree-ecran','popup=yes,width=1280,height=720');w&&w.focus();return}
   case 'rev':{const tr=S.cur;S.rev=true;if(tState==='arm')tLeft=tArm;tState='stop';if(tr&&tr.q){lSend('rev',tr);return render()}if(tr){if(loadedKey===key(tr))resumeTrack(tr);else{loadedKey=key(tr);playTrack(tr,true)}}ytMeta(tr);return render()}
-  case 'next':S.track++;pauseAll();stopTimer();bzReset();pickTrack().then(render);return render();
+  case 'next':pauseAll();stopTimer();bzReset();if(S.track>=(S.lim||20)){S.ask=true;S.track++;S.cur=null;S.rev=false;return render()}S.track++;pickTrack().then(render);return render();
+  case 'ask-more':S.lim=(S.lim||20)+10;S.ask=false;sfx.go();pickTrack().then(render);return render();
+  case 'ask-change':S.ask=false;S.cur=null;S.scr='bt';return render();
   case 'pickbtn':document.getElementById('pick').click();return;
   case 'pp':{const sg=kSong();let playing;
    if(sg&&sg.yt){playing=lastPS===1;playing?mPause():mResume()}
@@ -1014,7 +1022,7 @@ function start(d){
  {const F=fresh();if(!saved||!saved.scr)S=S||F;while(S.sc.length<8)S.sc.push(0);['names','tnames','pnames'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=F[k].slice();while(S[k].length<8)S[k].push(F[k][S[k].length])})
   if(isNoel()&&(!saved||!saved.scr)&&S.mode!=='jo'){S.tnames=S.names.slice();S.tnt=S.nt;S.mode='jo';S.names=S.pnames.slice();S.nt=S.pnt}
   if(LOCALPLAYERS&&LOCALPLAYERS.length&&S.pnames.every((n,i)=>!n.trim()||/^Joueur \d$/.test(n))){S.pnames=LOCALPLAYERS.concat(DEF_PLAYERS.slice(LOCALPLAYERS.length));S.pnt=LOCALPLAYERS.length;if(S.mode==='jo'){S.names=S.pnames.slice();S.nt=S.pnt}}}
- if(S.scr==='pl')S.scr='bt';if(S.scr==='sing')S.scr='ka';S.cur=null;S.rev=false;S.loading=false;
+ if(S.scr==='pl')S.scr='bt';S.ask=false;if(S.scr==='sing')S.scr='ka';S.cur=null;S.rev=false;S.loading=false;
  if(S.kt&&typeof S.kt!=='object')S.kt=null;if(S.scr==='sing')S.scr='ka';
  if(S.scr==='bz')S.scr='bt';
  render();if(S.bzc)bzStart();
